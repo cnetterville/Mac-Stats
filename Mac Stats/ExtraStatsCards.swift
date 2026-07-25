@@ -149,6 +149,11 @@ struct EnergyImpactCard: View {
             VStack(alignment: .leading, spacing: 12) {
                 EnhancedCardHeaderView(title: "Energy Impact", icon: "bolt.circle.fill", color: .orange)
 
+                if extras.energySupported && extras.energyHistory.count >= 2 {
+                    SparklineView(data: extras.energyHistory, lineColor: .orange, lineWidth: 1.5)
+                        .frame(height: 32)
+                }
+
                 if !extras.topEnergyProcesses.isEmpty {
                     VStack(alignment: .leading, spacing: 6) {
                         ForEach(extras.topEnergyProcesses) { process in

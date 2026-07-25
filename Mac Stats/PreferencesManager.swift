@@ -118,6 +118,8 @@ class PreferencesManager: ObservableObject {
         case mailjetToEmail = "mailjetToEmail"
         // UPS and IP notification settings
         case upsPowerChangeNotificationEnabled = "upsPowerChangeNotificationEnabled"
+        case bluetoothLowBatteryNotificationEnabled = "bluetoothLowBatteryNotificationEnabled"
+        case bluetoothLowBatteryThreshold = "bluetoothLowBatteryThreshold"
         case ipChangeNotificationEnabled = "ipChangeNotificationEnabled"
         case ipChangeNotificationInterval = "ipChangeNotificationInterval"
         // Scheduled IP checking
@@ -161,6 +163,10 @@ class PreferencesManager: ObservableObject {
     
     // UPS Power Change Notification Settings
     @Published var upsPowerChangeNotificationEnabled: Bool = true
+
+    // Bluetooth Peripheral Low Battery Notification Settings
+    @Published var bluetoothLowBatteryNotificationEnabled: Bool = true
+    @Published var bluetoothLowBatteryThreshold: Double = 20.0
     
     // IP Change Notification Settings
     @Published var ipChangeNotificationEnabled: Bool = false
@@ -251,6 +257,8 @@ class PreferencesManager: ObservableObject {
         
         // UPS and IP notification settings
         UserDefaults.standard.set(upsPowerChangeNotificationEnabled, forKey: Keys.upsPowerChangeNotificationEnabled.rawValue)
+        UserDefaults.standard.set(bluetoothLowBatteryNotificationEnabled, forKey: Keys.bluetoothLowBatteryNotificationEnabled.rawValue)
+        UserDefaults.standard.set(bluetoothLowBatteryThreshold, forKey: Keys.bluetoothLowBatteryThreshold.rawValue)
         UserDefaults.standard.set(ipChangeNotificationEnabled, forKey: Keys.ipChangeNotificationEnabled.rawValue)
         UserDefaults.standard.set(ipChangeNotificationInterval, forKey: Keys.ipChangeNotificationInterval.rawValue)
         
@@ -309,6 +317,8 @@ class PreferencesManager: ObservableObject {
         
         // UPS and IP notification settings
         upsPowerChangeNotificationEnabled = UserDefaults.standard.object(forKey: Keys.upsPowerChangeNotificationEnabled.rawValue) as? Bool ?? true
+        bluetoothLowBatteryNotificationEnabled = UserDefaults.standard.object(forKey: Keys.bluetoothLowBatteryNotificationEnabled.rawValue) as? Bool ?? true
+        bluetoothLowBatteryThreshold = UserDefaults.standard.double(forKey: Keys.bluetoothLowBatteryThreshold.rawValue) != 0 ? UserDefaults.standard.double(forKey: Keys.bluetoothLowBatteryThreshold.rawValue) : 20.0
         ipChangeNotificationEnabled = UserDefaults.standard.bool(forKey: Keys.ipChangeNotificationEnabled.rawValue)
         ipChangeNotificationInterval = UserDefaults.standard.double(forKey: Keys.ipChangeNotificationInterval.rawValue) != 0 ? UserDefaults.standard.double(forKey: Keys.ipChangeNotificationInterval.rawValue) : 300.0
         
@@ -374,6 +384,8 @@ class PreferencesManager: ObservableObject {
         // Group 7: Notification preferences
         let notificationPublishers = Publishers.MergeMany([
             $upsPowerChangeNotificationEnabled.map { _ in () }.eraseToAnyPublisher(),
+            $bluetoothLowBatteryNotificationEnabled.map { _ in () }.eraseToAnyPublisher(),
+            $bluetoothLowBatteryThreshold.map { _ in () }.eraseToAnyPublisher(),
             $ipChangeNotificationEnabled.map { _ in () }.eraseToAnyPublisher(),
             $ipChangeNotificationInterval.map { _ in () }.eraseToAnyPublisher(),
             $scheduledIPCheckEnabled.map { _ in () }.eraseToAnyPublisher(),

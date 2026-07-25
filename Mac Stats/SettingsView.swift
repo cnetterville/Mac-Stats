@@ -11,7 +11,9 @@ struct SettingsView: View {
     @EnvironmentObject var preferences: PreferencesManager
     @Environment(SystemMonitor.self) private var systemMonitor
     @EnvironmentObject var externalIPManager: ExternalIPManager
-    
+    let statsHistory: StatsHistoryLogger
+
+
     @State private var isTestingEmail = false
     @State private var testResultMessage = ""
     @State private var testResultColor: Color = .primary
@@ -43,8 +45,28 @@ struct SettingsView: View {
                     .pickerStyle(.segmented)
                     .animation(nil, value: preferences.temperatureUnit)
                 }
-                
-                
+
+                Section("Stats History") {
+                    HStack {
+                        Text("Logged Samples")
+                        Spacer()
+                        Text("\(statsHistory.rowCount)")
+                            .foregroundColor(.secondary)
+                            .monospacedDigit()
+                    }
+                    Text("Mac Stats quietly logs CPU, memory, disk, temperature, power, and battery once a minute to a CSV file, even when no window is open — up to about two weeks of history.")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                    HStack {
+                        Button("Reveal in Finder") {
+                            statsHistory.revealInFinder()
+                        }
+                        Button("Export…") {
+                            statsHistory.exportCopy { _ in }
+                        }
+                    }
+                }
+
                 Section("Menu Bar Icon") {
                     Toggle("Show CPU in Menu Bar", isOn: $preferences.showMenuBarCPU)
                     if preferences.showMenuBarCPU {
@@ -506,6 +528,31 @@ struct NotificationSettingsView: View {
                 }
             }
             
+            Section(header: Text("Bluetooth Low Battery Notifications")) {
+                Toggle("Notify on Low Peripheral Battery", isOn: $preferences.bluetoothLowBatteryNotificationEnabled)
+
+                if preferences.bluetoothLowBatteryNotificationEnabled {
+                    HStack {
+                        Text("Alert Threshold")
+                        Spacer()
+                        Text("\(Int(preferences.bluetoothLowBatteryThreshold))%")
+                            .foregroundColor(.secondary)
+                            .monospacedDigit()
+                    }
+                    Slider(value: $preferences.bluetoothLowBatteryThreshold, in: 5...50, step: 5)
+
+                    if preferences.mailjetEmailEnabled {
+                        Text("You will receive an email when a connected Bluetooth keyboard, mouse, trackpad, or other peripheral drops below this battery level.")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                    } else {
+                        Text("Please enable and configure Mailjet email notifications above to receive low battery alerts.")
+                            .font(.caption)
+                            .foregroundColor(.orange)
+                    }
+                }
+            }
+
             Section(header: Text("IP Change Notifications")) {
                 Toggle("Notify on IP Changes", isOn: $preferences.ipChangeNotificationEnabled)
                 

@@ -52,6 +52,7 @@ final class PerformanceExtrasMonitor {
     var frequencySupported: Bool = true        // false on Intel — card hides itself
     var topEnergyProcesses: [EnergyProcessInfo] = []
     var energySupported: Bool = true           // false when ri_billed_energy is always 0
+    var energyHistory: [Double] = []           // total billed power across all processes, in mW
     var hasSampled: Bool = false
 
     @ObservationIgnored private var timer: Timer?
@@ -127,6 +128,12 @@ final class PerformanceExtrasMonitor {
                 }
                 self.topEnergyProcesses = energy.processes
                 self.energySupported = energy.supported
+                if energy.supported {
+                    self.energyHistory.append(energy.totalMilliwatts)
+                    if self.energyHistory.count > Self.maxHistoryPoints {
+                        self.energyHistory.removeFirst(self.energyHistory.count - Self.maxHistoryPoints)
+                    }
+                }
                 self.hasSampled = true
                 self.isSampling = false
             }
@@ -329,16 +336,16 @@ final class PerformanceExtrasMonitor {
         return Double(timebase.numer) / Double(timebase.denom) / 1_000_000_000.0
     }()
 
-    private func sampleEnergyProcesses(count: Int) -> (processes: [EnergyProcessInfo], supported: Bool) {
+    private func sampleEnergyProcesses(count: Int) -> (processes: [EnergyProcessInfo], supported: Bool, totalMilliwatts: Double) {
         let now = Date()
 
         let byteCount = proc_listpids(UInt32(PROC_ALL_PIDS), 0, nil, 0)
-        guard byteCount > 0 else { return ([], energySupported) }
+        guard byteCount > 0 else { return ([], energySupported, 0) }
         var pidBuf = [pid_t](repeating: 0, count: Int(byteCount) / MemoryLayout<pid_t>.size + 1)
         let actualBytes = pidBuf.withUnsafeMutableBytes { ptr -> Int32 in
             proc_listpids(UInt32(PROC_ALL_PIDS), 0, ptr.baseAddress, Int32(ptr.count))
         }
-        guard actualBytes > 0 else { return ([], energySupported) }
+        guard actualBytes > 0 else { return ([], energySupported, 0) }
         let pids = pidBuf.prefix(Int(actualBytes) / MemoryLayout<pid_t>.size).filter { $0 > 0 }
 
         var newEnergy: [pid_t: (energy: UInt64, cpuTime: UInt64, time: Date)] = [:]
@@ -410,6 +417,10 @@ final class PerformanceExtrasMonitor {
                 isEstimate: !supported
             ))
         }
-        return (result, supported)
+
+        let totalMilliwatts = supported
+            ? samples.reduce(0.0) { $0 + max($1.energyRate, 0) } / 1_000_000.0
+            : 0.0
+        return (result, supported, totalMilliwatts)
     }
 }

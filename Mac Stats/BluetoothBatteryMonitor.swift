@@ -47,10 +47,19 @@ final class BluetoothBatteryMonitor {
     var peripherals: [BluetoothPeripheral] = []
     var hasSampled = false
 
+    /// Set externally once PreferencesManager is available, mirroring how
+    /// SystemMonitor wires up its own `preferences` reference.
+    weak var preferences: PreferencesManager?
+
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private var viewerCount = 0
+    /// Device ids that have already triggered a low-battery email, so we only
+    /// send once per crossing below the threshold — cleared once the device
+    /// recovers (with a little hysteresis) or disconnects.
+    @ObservationIgnored private var notifiedLowDevices: Set<String> = []
 
     private static let refreshInterval: TimeInterval = 30.0
+    private static let recoveryHysteresis: Int = 5
 
     // IOService classes that publish "BatteryPercent" for Bluetooth peripherals.
     // The first covers all modern Apple peripherals; the rest are older devices.
@@ -87,6 +96,68 @@ final class BluetoothBatteryMonitor {
             await MainActor.run {
                 self.peripherals = found
                 self.hasSampled = true
+                self.checkLowBatteryDevices(found)
+            }
+        }
+    }
+
+    // MARK: - Low battery notifications
+
+    private func checkLowBatteryDevices(_ devices: [BluetoothPeripheral]) {
+        guard let preferences else { return }
+        guard preferences.bluetoothLowBatteryNotificationEnabled, preferences.mailjetEmailEnabled else { return }
+
+        let threshold = Int(preferences.bluetoothLowBatteryThreshold)
+        let currentIDs = Set(devices.map(\.id))
+
+        // Drop tracking for devices that disconnected, so a future reconnect
+        // below threshold can notify again.
+        notifiedLowDevices.formIntersection(currentIDs)
+
+        for device in devices {
+            let alreadyNotified = notifiedLowDevices.contains(device.id)
+
+            if device.batteryPercent <= threshold {
+                guard !alreadyNotified else { continue }
+                notifiedLowDevices.insert(device.id)
+                sendLowBatteryEmail(device: device, preferences: preferences)
+            } else if device.batteryPercent >= threshold + Self.recoveryHysteresis {
+                // Recovered (charged back up) — allow a fresh alert next time it drops again.
+                notifiedLowDevices.remove(device.id)
+            }
+        }
+    }
+
+    private func sendLowBatteryEmail(device: BluetoothPeripheral, preferences: PreferencesManager) {
+        let subject = " Low Battery: \(device.name)"
+        let timestamp = Date().formatted(date: .complete, time: .shortened)
+        let message = """
+        \(device.name) is running low on battery.
+
+        Battery Level: \(device.batteryPercent)%
+        Time: \(timestamp)
+
+        This is an automated notification from Mac Stats.
+        """
+
+        let toEmail = preferences.mailjetToEmail.isEmpty ? preferences.mailjetFromEmail : preferences.mailjetToEmail
+
+        EmailService.shared.sendMailjetEmail(
+            apiKey: preferences.mailjetAPIKey,
+            apiSecret: preferences.mailjetAPISecret,
+            fromEmail: preferences.mailjetFromEmail,
+            fromName: preferences.mailjetFromName.isEmpty ? "Mac Stats" : preferences.mailjetFromName,
+            toEmail: toEmail,
+            subject: subject,
+            message: message
+        ) { result in
+            DispatchQueue.main.async {
+                switch result {
+                case .success:
+                    print(" Low battery notification sent for \(device.name)")
+                case .failure(let error):
+                    print(" Failed to send low battery notification for \(device.name): \(error)")
+                }
             }
         }
     }

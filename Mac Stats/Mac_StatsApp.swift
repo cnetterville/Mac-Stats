@@ -15,7 +15,8 @@ struct Mac_StatsApp: App {
     @StateObject private var preferences = PreferencesManager()
     @StateObject private var imageManager = MenuBarImageManager()
     @StateObject private var wifiManager = WiFiManager()
-    
+    @State private var statsHistory = StatsHistoryLogger()
+
     init() {
         // Handle launch at startup registration
         setupLaunchAtStartup()
@@ -33,7 +34,7 @@ struct Mac_StatsApp: App {
                 .onDisappear { systemMonitor.viewerDidDisappear() }
         } label: {
             // The view for the menu bar icon itself
-            MenuBarLabelView(imageManager: imageManager, systemMonitor: systemMonitor, preferences: preferences)
+            MenuBarLabelView(imageManager: imageManager, systemMonitor: systemMonitor, preferences: preferences, statsHistory: statsHistory)
         }
         .menuBarExtraStyle(.window)
 
@@ -66,7 +67,7 @@ struct Mac_StatsApp: App {
 
         // Settings window
         Window("Settings", id: "settings") {
-            SettingsView()
+            SettingsView(statsHistory: statsHistory)
                 .environmentObject(preferences)
                 .environment(systemMonitor)
                 .environmentObject(ExternalIPManager.shared)
@@ -340,6 +341,9 @@ struct MenuBarDropdownView: View {
             .scrollBounceBehavior(.basedOnSize)
         }
         .frame(width: 350, height: 620)
+        .onAppear {
+            bluetoothBatteries.preferences = preferences
+        }
     }
 
     // MARK: - Helpers
@@ -624,32 +628,43 @@ struct CPUSectionView: View {
 
             // GPU card
             if let gpu = extras.gpuUtilization {
-                HStack(spacing: 12) {
-                    Image(systemName: "square.stack.3d.up.fill")
-                        .font(.system(size: 14))
-                        .foregroundStyle(Color.orange.gradient)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("GPU")
-                            .font(.system(size: 11, weight: .semibold))
-                        if systemMonitor.gpuTemperature > 0 {
-                            Text(formatTemp(systemMonitor.gpuTemperature))
-                                .font(.system(size: 9))
-                                .foregroundColor(.secondary)
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 12) {
+                        Image(systemName: "square.stack.3d.up.fill")
+                            .font(.system(size: 14))
+                            .foregroundStyle(Color.orange.gradient)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("GPU")
+                                .font(.system(size: 11, weight: .semibold))
+                            if systemMonitor.gpuTemperature > 0 {
+                                Text(formatTemp(systemMonitor.gpuTemperature))
+                                    .font(.system(size: 9))
+                                    .foregroundColor(.secondary)
+                            }
                         }
+                        Spacer()
+                        ZStack(alignment: .leading) {
+                            RoundedRectangle(cornerRadius: 3)
+                                .fill(Color.gray.opacity(0.2))
+                                .frame(width: 70, height: 6)
+                            RoundedRectangle(cornerRadius: 3)
+                                .fill(gpuColor(gpu))
+                                .frame(width: 70 * CGFloat(min(gpu / 100, 1)), height: 6)
+                        }
+                        Text(String(format: "%.0f%%", gpu))
+                            .font(.system(size: 16, weight: .bold, design: .rounded))
+                            .foregroundColor(gpuColor(gpu))
+                            .frame(minWidth: 44, alignment: .trailing)
                     }
-                    Spacer()
-                    ZStack(alignment: .leading) {
-                        RoundedRectangle(cornerRadius: 3)
-                            .fill(Color.gray.opacity(0.2))
-                            .frame(width: 70, height: 6)
-                        RoundedRectangle(cornerRadius: 3)
-                            .fill(gpuColor(gpu))
-                            .frame(width: 70 * CGFloat(min(gpu / 100, 1)), height: 6)
+
+                    if extras.gpuHistory.count >= 2 {
+                        SparklineView(data: extras.gpuHistory,
+                                      lineColor: .orange,
+                                      lineWidth: 1.2,
+                                      fixedMin: 0,
+                                      fixedMax: 100)
+                            .frame(height: 24)
                     }
-                    Text(String(format: "%.0f%%", gpu))
-                        .font(.system(size: 16, weight: .bold, design: .rounded))
-                        .foregroundColor(gpuColor(gpu))
-                        .frame(minWidth: 44, alignment: .trailing)
                 }
                 .padding(.horizontal, 20)
                 .padding(.vertical, 12)
@@ -3209,6 +3224,11 @@ struct PowerSectionView: View {
                         }
                     }
 
+                    if extras.energySupported && extras.energyHistory.count >= 2 {
+                        SparklineView(data: extras.energyHistory, lineColor: .orange, lineWidth: 1.2)
+                            .frame(height: 24)
+                    }
+
                     ForEach(extras.topEnergyProcesses) { process in
                         HStack {
                             Text(process.name)
@@ -3916,7 +3936,8 @@ struct MenuBarLabelView: View {
     @ObservedObject var imageManager: MenuBarImageManager
     var systemMonitor: SystemMonitor
     var preferences: PreferencesManager
-    
+    var statsHistory: StatsHistoryLogger
+
     @State private var cancellables = Set<AnyCancellable>()
 
     var body: some View {
@@ -3931,7 +3952,8 @@ struct MenuBarLabelView: View {
             // Initialize dependencies.
             systemMonitor.preferences = preferences
             ExternalIPManager.shared.setPreferences(preferences)
-            
+            statsHistory.start(monitor: systemMonitor)
+
             imageManager.updateDependencies(
                 systemMonitor: systemMonitor,
                 preferences: preferences
