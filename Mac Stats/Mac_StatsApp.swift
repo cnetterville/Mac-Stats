@@ -311,32 +311,34 @@ struct MenuBarDropdownView: View {
             Divider()
 
             ScrollView(.vertical, showsIndicators: true) {
-                Group {
-                    switch selectedTab {
-                    case .overview:
-                        OverviewSectionView(systemDetails: systemDetails)
-                            .environment(systemMonitor)
-                    case .cpu:
-                        CPUSectionView(openWindow: openWindow, extras: performanceExtras)
-                            .environment(systemMonitor)
-                    case .memory:
-                        MemorySectionView(openWindow: openWindow)
-                            .environment(systemMonitor)
-                    case .network:
-                        NetworkSectionView(openWindow: openWindow)
-                            .environment(systemMonitor)
-                    case .disk:
-                        DiskSectionView(extras: storageExtras)
-                            .environment(systemMonitor)
-                    case .power:
-                        PowerSectionView(extras: performanceExtras, bluetooth: bluetoothBatteries)
-                            .environment(systemMonitor)
-                    case .battery:
-                        BatterySectionView()
-                            .environment(systemMonitor)
+                GlassEffectContainer(spacing: 10) {
+                    Group {
+                        switch selectedTab {
+                        case .overview:
+                            OverviewSectionView(systemDetails: systemDetails)
+                                .environment(systemMonitor)
+                        case .cpu:
+                            CPUSectionView(openWindow: openWindow, extras: performanceExtras)
+                                .environment(systemMonitor)
+                        case .memory:
+                            MemorySectionView(openWindow: openWindow)
+                                .environment(systemMonitor)
+                        case .network:
+                            NetworkSectionView(openWindow: openWindow)
+                                .environment(systemMonitor)
+                        case .disk:
+                            DiskSectionView(extras: storageExtras)
+                                .environment(systemMonitor)
+                        case .power:
+                            PowerSectionView(extras: performanceExtras, bluetooth: bluetoothBatteries)
+                                .environment(systemMonitor)
+                        case .battery:
+                            BatterySectionView()
+                                .environment(systemMonitor)
+                        }
                     }
+                    .animation(.easeInOut(duration: 0.18), value: selectedTab)
                 }
-                .animation(.easeInOut(duration: 0.18), value: selectedTab)
             }
             .scrollBounceBehavior(.basedOnSize)
         }
