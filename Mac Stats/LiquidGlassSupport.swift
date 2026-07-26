@@ -95,6 +95,7 @@ struct LiquidGlassModifier: ViewModifier {
 
         return content
             .glassEffect(glass, in: shape)
+            .clipShape(shape)
             .overlay(shape.stroke(Color.primary.opacity(borderOpacity), lineWidth: borderWidth))
             .shadow(color: .black.opacity(shadowOpacity), radius: shadowRadius, x: 0, y: shadowRadius / 3)
     }
