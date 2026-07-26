@@ -21,45 +21,43 @@ struct CardBasedStatsView: View {
             
             // Content with two vertical columns
             ScrollView {
-                GlassEffectContainer(spacing: 12) {
-                    HStack(alignment: .top, spacing: 12) {
-                        // Left Column
-                        VStack(spacing: 12) {
-                            // System Info
-                            systemInfoCard()
-                            
-                            // Memory
-                            memoryCard()
-                            
-                            // Disk
-                            diskCard()
-                            
-                            // UPS/Battery
-                            if systemMonitor.batteryInfo.present {
-                                batteryCard()
-                            } else if systemMonitor.upsInfo.present && systemMonitor.upsInfo.name != "Power Device" {
-                                upsCard()
-                            }
-                            
-                            // WiFi
-                            wifiCard()
-                        }
-                        .frame(maxWidth: .infinity)
+                HStack(alignment: .top, spacing: 12) {
+                    // Left Column
+                    VStack(spacing: 12) {
+                        // System Info
+                        systemInfoCard()
                         
-                        // Right Column
-                        VStack(spacing: 12) {
-                            // CPU
-                            cpuCard()
-                            // Network
-                            networkCard()
-                            // Power Consumption
-                            powerConsumptionCard()
+                        // Memory
+                        memoryCard()
+                        
+                        // Disk
+                        diskCard()
+                        
+                        // UPS/Battery
+                        if systemMonitor.batteryInfo.present {
+                            batteryCard()
+                        } else if systemMonitor.upsInfo.present && systemMonitor.upsInfo.name != "Power Device" {
+                            upsCard()
                         }
-                        .frame(maxWidth: .infinity)
+                        
+                        // WiFi
+                        wifiCard()
                     }
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 12)
+                    .frame(maxWidth: .infinity)
+                    
+                    // Right Column
+                    VStack(spacing: 12) {
+                        // CPU
+                        cpuCard()
+                        // Network
+                        networkCard()
+                        // Power Consumption
+                        powerConsumptionCard()
+                    }
+                    .frame(maxWidth: .infinity)
                 }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 12)
             }
         }
         .frame(minWidth: 800, minHeight: 600)

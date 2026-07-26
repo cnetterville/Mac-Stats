@@ -66,10 +66,8 @@ struct TabbedStatsView: View {
             categoryPicker
             
             ScrollView {
-                GlassEffectContainer(spacing: 12) {
-                    LazyVStack(spacing: 12) {
-                        contentForCategory(selectedCategory)
-                    }
+                LazyVStack(spacing: 12) {
+                    contentForCategory(selectedCategory)
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 12)
