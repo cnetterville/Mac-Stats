@@ -695,6 +695,15 @@ struct TabbedStatsView: View {
                         if wifiManager.wifiInfo.linkSpeedMbps > 0 {
                             GlassInfoRowView(label: "Speed", value: wifiManager.formattedLinkSpeed())
                         }
+                        if !wifiManager.wifiInfo.wifiStandard.isEmpty {
+                            GlassInfoRowView(label: "Standard", value: wifiManager.wifiInfo.wifiStandard)
+                        }
+                        if !wifiManager.wifiInfo.channelWidth.isEmpty {
+                            GlassInfoRowView(label: "Channel Width", value: wifiManager.wifiInfo.channelWidth)
+                        }
+                        if !wifiManager.wifiInfo.bssid.isEmpty {
+                            GlassInfoRowView(label: "Access Point", value: wifiManager.wifiInfo.bssid)
+                        }
                         
                     } else if !wifiManager.wifiInfo.hasPermission {
                         VStack(alignment: .leading, spacing: 12) {

@@ -25,10 +25,14 @@ struct WiFiInfo {
     let channel: Int        // WiFi channel number (0 = unknown)
     let band: String        // "2.4 GHz", "5 GHz", "6 GHz", or ""
     let linkSpeedMbps: Double // Current PHY transmit rate, in Mbps (0 = unknown)
+    let wifiStandard: String  // "Wi-Fi 6", "Wi-Fi 6E", "Wi-Fi 7", "802.11ac", etc., or ""
+    let channelWidth: String  // "20 MHz", "40 MHz", "80 MHz", "160 MHz", or ""
+    let bssid: String         // Access point MAC address, or ""
 
     init(isConnected: Bool, networkName: String, signalStrength: Int, securityType: String,
          hasPermission: Bool, errorMessage: String?, isWiFiEnabled: Bool, linkQuality: Double,
-         hasLocationPermission: Bool, channel: Int = 0, band: String = "", linkSpeedMbps: Double = 0.0) {
+         hasLocationPermission: Bool, channel: Int = 0, band: String = "", linkSpeedMbps: Double = 0.0,
+         wifiStandard: String = "", channelWidth: String = "", bssid: String = "") {
         self.isConnected = isConnected
         self.networkName = networkName
         self.signalStrength = signalStrength
@@ -41,6 +45,9 @@ struct WiFiInfo {
         self.channel = channel
         self.band = band
         self.linkSpeedMbps = linkSpeedMbps
+        self.wifiStandard = wifiStandard
+        self.channelWidth = channelWidth
+        self.bssid = bssid
     }
 
     static let disconnected = WiFiInfo(
@@ -195,6 +202,9 @@ class WiFiManager: NSObject, ObservableObject, CLLocationManagerDelegate {
         var channel = 0
         var band = ""
         var linkSpeedMbps = 0.0
+        var wifiStandard = ""
+        var channelWidth = ""
+        var bssid = ""
 
         if let ssidName = ssid, !ssidName.isEmpty {
             // We got SSID successfully
@@ -205,6 +215,9 @@ class WiFiManager: NSObject, ObservableObject, CLLocationManagerDelegate {
             channel = interface.wlanChannel()?.channelNumber ?? 0
             band = getBandString(from: interface.wlanChannel()?.channelBand)
             linkSpeedMbps = interface.transmitRate()
+            wifiStandard = getWiFiStandardString(mode: interface.activePHYMode(), band: band)
+            channelWidth = getChannelWidthString(from: interface.wlanChannel()?.channelWidth)
+            bssid = interface.bssid() ?? ""
             print("Successfully got WiFi details via CoreWLAN")
         } else if isWiFiEnabled {
             // WiFi is enabled but no SSID - might be permission issue or not connected
@@ -254,7 +267,10 @@ class WiFiManager: NSObject, ObservableObject, CLLocationManagerDelegate {
                 hasLocationPermission: hasLocationPermission,
                 channel: channel,
                 band: band,
-                linkSpeedMbps: linkSpeedMbps
+                linkSpeedMbps: linkSpeedMbps,
+                wifiStandard: wifiStandard,
+                channelWidth: channelWidth,
+                bssid: bssid
             )
         }
         
@@ -437,6 +453,35 @@ class WiFiManager: NSObject, ObservableObject, CLLocationManagerDelegate {
         return Double(normalizedRssi + 90) / 60.0
     }
     
+    private func getWiFiStandardString(mode: CWPHYMode, band: String) -> String {
+        switch mode {
+        case .modeNone: return ""
+        case .mode11a: return "802.11a"
+        case .mode11b: return "802.11b"
+        case .mode11g: return "802.11g"
+        case .mode11n: return "Wi-Fi 4"
+        case .mode11ac: return "Wi-Fi 5"
+        case .mode11ax: return band == "6 GHz" ? "Wi-Fi 6E" : "Wi-Fi 6"
+        @unknown default:
+            // CoreWLAN hasn't named this case in the SDK this was built
+            // against; the only standard newer than 802.11ax is Wi-Fi 7
+            // (802.11be), so that's the safe inference here.
+            return "Wi-Fi 7"
+        }
+    }
+
+    private func getChannelWidthString(from width: CWChannelWidth?) -> String {
+        guard let width else { return "" }
+        switch width {
+        case .widthUnknown: return ""
+        case .width20MHz: return "20 MHz"
+        case .width40MHz: return "40 MHz"
+        case .width80MHz: return "80 MHz"
+        case .width160MHz: return "160 MHz"
+        @unknown default: return ""
+        }
+    }
+
     private func getBandString(from band: CWChannelBand?) -> String {
         guard let band else { return "" }
         switch band {

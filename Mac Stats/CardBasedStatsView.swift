@@ -1663,6 +1663,15 @@ struct CardBasedStatsView: View {
                         if wifiManager.wifiInfo.linkSpeedMbps > 0 {
                             InfoRowView(label: "Speed", value: wifiManager.formattedLinkSpeed())
                         }
+                        if !wifiManager.wifiInfo.wifiStandard.isEmpty {
+                            InfoRowView(label: "Standard", value: wifiManager.wifiInfo.wifiStandard)
+                        }
+                        if !wifiManager.wifiInfo.channelWidth.isEmpty {
+                            InfoRowView(label: "Channel Width", value: wifiManager.wifiInfo.channelWidth)
+                        }
+                        if !wifiManager.wifiInfo.bssid.isEmpty {
+                            InfoRowView(label: "Access Point", value: wifiManager.wifiInfo.bssid)
+                        }
 
                     } else if !wifiManager.wifiInfo.hasPermission {
                         VStack(alignment: .leading, spacing: 8) {

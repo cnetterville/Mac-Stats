@@ -1477,6 +1477,22 @@ struct NetworkSectionView: View {
                                         .foregroundColor(.secondary)
                                 }
                             }
+
+                            if !wifiManager.wifiInfo.wifiStandard.isEmpty || !wifiManager.wifiInfo.channelWidth.isEmpty {
+                                HStack(spacing: 8) {
+                                    if !wifiManager.wifiInfo.wifiStandard.isEmpty {
+                                        Text(wifiManager.wifiInfo.wifiStandard)
+                                            .font(.system(size: 10, weight: .medium))
+                                            .foregroundColor(.blue)
+                                    }
+
+                                    if !wifiManager.wifiInfo.channelWidth.isEmpty {
+                                        Text(wifiManager.wifiInfo.channelWidth)
+                                            .font(.system(size: 10))
+                                            .foregroundColor(.secondary)
+                                    }
+                                }
+                            }
                         }
 
                         Spacer()
