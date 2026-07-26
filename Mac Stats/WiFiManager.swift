@@ -24,10 +24,11 @@ struct WiFiInfo {
     let hasLocationPermission: Bool
     let channel: Int        // WiFi channel number (0 = unknown)
     let band: String        // "2.4 GHz", "5 GHz", "6 GHz", or ""
+    let linkSpeedMbps: Double // Current PHY transmit rate, in Mbps (0 = unknown)
 
     init(isConnected: Bool, networkName: String, signalStrength: Int, securityType: String,
          hasPermission: Bool, errorMessage: String?, isWiFiEnabled: Bool, linkQuality: Double,
-         hasLocationPermission: Bool, channel: Int = 0, band: String = "") {
+         hasLocationPermission: Bool, channel: Int = 0, band: String = "", linkSpeedMbps: Double = 0.0) {
         self.isConnected = isConnected
         self.networkName = networkName
         self.signalStrength = signalStrength
@@ -39,6 +40,7 @@ struct WiFiInfo {
         self.hasLocationPermission = hasLocationPermission
         self.channel = channel
         self.band = band
+        self.linkSpeedMbps = linkSpeedMbps
     }
 
     static let disconnected = WiFiInfo(
@@ -192,6 +194,7 @@ class WiFiManager: NSObject, ObservableObject, CLLocationManagerDelegate {
         
         var channel = 0
         var band = ""
+        var linkSpeedMbps = 0.0
 
         if let ssidName = ssid, !ssidName.isEmpty {
             // We got SSID successfully
@@ -201,6 +204,7 @@ class WiFiManager: NSObject, ObservableObject, CLLocationManagerDelegate {
             securityType = getSecurityType(from: interface)
             channel = interface.wlanChannel()?.channelNumber ?? 0
             band = getBandString(from: interface.wlanChannel()?.channelBand)
+            linkSpeedMbps = interface.transmitRate()
             print("Successfully got WiFi details via CoreWLAN")
         } else if isWiFiEnabled {
             // WiFi is enabled but no SSID - might be permission issue or not connected
@@ -249,7 +253,8 @@ class WiFiManager: NSObject, ObservableObject, CLLocationManagerDelegate {
                 linkQuality: quality,
                 hasLocationPermission: hasLocationPermission,
                 channel: channel,
-                band: band
+                band: band,
+                linkSpeedMbps: linkSpeedMbps
             )
         }
         
@@ -495,6 +500,16 @@ class WiFiManager: NSObject, ObservableObject, CLLocationManagerDelegate {
         }
     }
     
+    // Helper function to format the current link (transmit) speed, e.g. "866 Mbps" or "1.2 Gbps"
+    func formattedLinkSpeed() -> String {
+        let mbps = wifiInfo.linkSpeedMbps
+        guard mbps > 0 else { return "" }
+        if mbps >= 1000 {
+            return String(format: "%.1f Gbps", mbps / 1000)
+        }
+        return String(format: "%.0f Mbps", mbps)
+    }
+
     // Helper function to get signal strength as a percentage
     func getSignalStrengthPercentage() -> Int {
         // RSSI typically ranges from -30 (excellent) to -90 (poor)

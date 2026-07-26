@@ -1660,6 +1660,9 @@ struct CardBasedStatsView: View {
                         if !wifiManager.wifiInfo.band.isEmpty {
                             InfoRowView(label: "Band", value: wifiManager.wifiInfo.band)
                         }
+                        if wifiManager.wifiInfo.linkSpeedMbps > 0 {
+                            InfoRowView(label: "Speed", value: wifiManager.formattedLinkSpeed())
+                        }
 
                     } else if !wifiManager.wifiInfo.hasPermission {
                         VStack(alignment: .leading, spacing: 8) {

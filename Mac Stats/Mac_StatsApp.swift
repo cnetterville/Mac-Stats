@@ -1470,6 +1470,12 @@ struct NetworkSectionView: View {
                                         .font(.system(size: 10))
                                         .foregroundColor(.secondary)
                                 }
+
+                                if wifiManager.wifiInfo.linkSpeedMbps > 0 {
+                                    Text(wifiManager.formattedLinkSpeed())
+                                        .font(.system(size: 10, design: .monospaced))
+                                        .foregroundColor(.secondary)
+                                }
                             }
                         }
 

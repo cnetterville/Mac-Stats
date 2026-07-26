@@ -691,6 +691,10 @@ struct TabbedStatsView: View {
 						
                         GlassInfoRowView(label: "Security", value: wifiManager.wifiInfo.securityType, 
                                        valueColor: getSecurityColor(for: wifiManager.wifiInfo.securityType))
+
+                        if wifiManager.wifiInfo.linkSpeedMbps > 0 {
+                            GlassInfoRowView(label: "Speed", value: wifiManager.formattedLinkSpeed())
+                        }
                         
                     } else if !wifiManager.wifiInfo.hasPermission {
                         VStack(alignment: .leading, spacing: 12) {
