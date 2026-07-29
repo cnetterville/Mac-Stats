@@ -116,6 +116,39 @@ struct Mac_StatsApp: App {
     }
 }
 
+// Shared thresholds for the dropdown's CPU/Memory/Disk tabs and the Overview tab.
+// These used to be copy-pasted as separate private functions in each section
+// (CPUSectionView.cpuColor, OverviewSectionView.cpuColor, etc.) — identical today,
+// but nothing enforced that, so a future tweak to one copy could quietly leave the
+// dropdown showing two different colors for the same CPU reading depending on tab.
+enum StatColorScale {
+    static func cpu(_ usage: Double) -> Color {
+        switch usage {
+        case 0..<30: return .green
+        case 30..<60: return .blue
+        case 60..<80: return .orange
+        default: return .red
+        }
+    }
+
+    static func memory(_ percent: Double) -> Color {
+        switch percent {
+        case 0..<50: return .green
+        case 50..<70: return .blue
+        case 70..<85: return .orange
+        default: return .red
+        }
+    }
+
+    static func disk(_ percent: Double) -> Color {
+        switch percent {
+        case 0..<60: return .mint
+        case 60..<80: return .orange
+        default: return .red
+        }
+    }
+}
+
 // New dropdown menu view for the menu bar extra
 struct MenuBarDropdownView: View {
     @Environment(\.openWindow) private var openWindow
@@ -193,8 +226,20 @@ struct MenuBarDropdownView: View {
                                 }
                             } label: {
                                 VStack(spacing: 3) {
-                                    Image(systemName: tab.icon)
-                                        .font(.system(size: 12, weight: .medium))
+                                    ZStack(alignment: .topTrailing) {
+                                        Image(systemName: tab.icon)
+                                            .font(.system(size: 12, weight: .medium))
+                                        // Small red dot when that tab's metric is in the "red"
+                                        // range but you're looking at a different tab — otherwise
+                                        // there's no way to notice, say, CPU spiking while you're
+                                        // sitting on the Network tab. Hidden once you switch to it.
+                                        if hasAlert(tab) && selectedTab != tab {
+                                            Circle()
+                                                .fill(Color.red)
+                                                .frame(width: 5, height: 5)
+                                                .offset(x: 6, y: -2)
+                                        }
+                                    }
                                     Text(tab.shortLabel)
                                         .font(.system(size: 9, weight: selectedTab == tab ? .semibold : .regular))
                                 }
@@ -213,7 +258,7 @@ struct MenuBarDropdownView: View {
 
                     Spacer(minLength: 8)
 
-                    HStack(spacing: 6) {
+                    HStack(spacing: 2) {
                         Button {
                             openWindow(id: "main")
                             dismissMenu()
@@ -221,6 +266,8 @@ struct MenuBarDropdownView: View {
                             Image(systemName: "macwindow")
                                 .font(.system(size: 12))
                                 .foregroundColor(.secondary)
+                                .frame(width: 24, height: 24)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .help("Open Main Window")
@@ -232,71 +279,62 @@ struct MenuBarDropdownView: View {
                             Image(systemName: "gearshape.fill")
                                 .font(.system(size: 12))
                                 .foregroundColor(.secondary)
+                                .frame(width: 24, height: 24)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .help("Open Settings")
 
-                        Menu {
-                            Button(role: .destructive, action: { NSApplication.shared.terminate(nil) }) {
-                                Label("Quit Mac Stats", systemImage: "power")
-                            }
+                        // Direct quit button — was previously buried one level deep in an
+                        // "..." overflow menu that only ever contained this single item.
+                        Button(role: .destructive) {
+                            NSApplication.shared.terminate(nil)
                         } label: {
-                            Image(systemName: "ellipsis.circle")
+                            Image(systemName: "power")
                                 .font(.system(size: 12))
                                 .foregroundColor(.secondary)
+                                .frame(width: 24, height: 24)
+                                .contentShape(Rectangle())
                         }
-                        .menuStyle(.borderlessButton)
-                        .fixedSize()
-                        .help("More")
+                        .buttonStyle(.plain)
+                        .help("Quit Mac Stats")
                     }
                 }
 
-                // System info strip — shows data not duplicated in any tab
-                HStack(spacing: 10) {
-                    HStack(spacing: 3) {
-                        Image(systemName: "clock")
-                            .font(.system(size: 9))
-                            .foregroundColor(.secondary)
-                        Text(formatUptime(systemMonitor.systemInfo.uptime))
-                            .font(.system(size: 10, weight: .medium, design: .monospaced))
-                            .foregroundColor(.primary.opacity(0.7))
-                    }
-
-                    if !systemMonitor.systemInfo.macOSVersion.isEmpty {
-                        HStack(spacing: 3) {
-                            Image(systemName: "apple.logo")
-                                .font(.system(size: 9))
-                                .foregroundColor(.secondary)
-                            Text(systemMonitor.systemInfo.macOSVersion)
-                                .font(.system(size: 10, weight: .medium))
-                                .foregroundColor(.primary.opacity(0.7))
-                                .lineLimit(1)
+                // System info strip — battery + Time Machine only. Uptime and macOS
+                // version live in the Overview card below; showing them here too was
+                // pure duplication of the same two facts, twice, one scroll apart.
+                if systemMonitor.batteryInfo.present || systemMonitor.timeMachineInfo.isConfigured {
+                    HStack(spacing: 10) {
+                        if systemMonitor.batteryInfo.present {
+                            let pct = systemMonitor.batteryInfo.chargeLevel
+                            HStack(spacing: 3) {
+                                Image(systemName: systemMonitor.batteryInfo.isCharging ? "bolt.fill" : "battery.100")
+                                    .font(.system(size: 9))
+                                    .foregroundColor(pct < 20 ? .red : pct < 40 ? .orange : .green)
+                                Text("\(Int(pct))%")
+                                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                                    .foregroundColor(pct < 20 ? .red : pct < 40 ? .orange : .primary.opacity(0.7))
+                            }
                         }
-                    }
 
-                    Spacer()
+                        Spacer()
 
-                    if systemMonitor.timeMachineInfo.isConfigured {
-                        HStack(spacing: 3) {
-                            Image(systemName: systemMonitor.timeMachineInfo.isBackingUp
-                                  ? "arrow.clockwise.circle.fill" : "clock.arrow.circlepath")
-                                .font(.system(size: 9))
-                                .foregroundColor(systemMonitor.timeMachineInfo.isBackingUp ? .blue : .secondary)
-                            Text(systemMonitor.timeMachineInfo.isBackingUp
-                                 ? "Backing up"
-                                 : tmShortString(systemMonitor.timeMachineInfo.lastBackupDate))
-                                .font(.system(size: 10, weight: .medium))
-                                .foregroundColor(.primary.opacity(0.7))
-                        }
-                    } else if systemMonitor.batteryInfo.present {
-                        let pct = systemMonitor.batteryInfo.chargeLevel
-                        HStack(spacing: 3) {
-                            Image(systemName: systemMonitor.batteryInfo.isCharging ? "bolt.fill" : "battery.100")
-                                .font(.system(size: 9))
-                                .foregroundColor(pct < 20 ? .red : pct < 40 ? .orange : .green)
-                            Text("\(Int(pct))%")
-                                .font(.system(size: 10, weight: .medium, design: .monospaced))
-                                .foregroundColor(pct < 20 ? .red : pct < 40 ? .orange : .primary.opacity(0.7))
+                        // Previously mutually exclusive with battery (else-if), so a laptop
+                        // with Time Machine configured never showed its charge level here.
+                        // Both fit comfortably with the Spacer between them.
+                        if systemMonitor.timeMachineInfo.isConfigured {
+                            HStack(spacing: 3) {
+                                Image(systemName: systemMonitor.timeMachineInfo.isBackingUp
+                                      ? "arrow.clockwise.circle.fill" : "clock.arrow.circlepath")
+                                    .font(.system(size: 9))
+                                    .foregroundColor(systemMonitor.timeMachineInfo.isBackingUp ? .blue : .secondary)
+                                Text(systemMonitor.timeMachineInfo.isBackingUp
+                                     ? "Backing up"
+                                     : tmShortString(systemMonitor.timeMachineInfo.lastBackupDate))
+                                    .font(.system(size: 10, weight: .medium))
+                                    .foregroundColor(.primary.opacity(0.7))
+                            }
                         }
                     }
                 }
@@ -340,7 +378,12 @@ struct MenuBarDropdownView: View {
             }
             .scrollBounceBehavior(.basedOnSize)
         }
-        .frame(width: 350, height: 620)
+        // Was a hard-coded 350x620 for every tab. Battery/Overview don't need
+        // anywhere near 620pt while CPU/Disk often do — letting height follow
+        // content (capped so it never grows unreasonably, floored so short
+        // tabs don't feel cramped) fits each tab instead of one-size-fits-all.
+        .frame(width: 350)
+        .frame(minHeight: 320, maxHeight: 620)
         .onAppear {
             bluetoothBatteries.preferences = preferences
         }
@@ -366,6 +409,29 @@ struct MenuBarDropdownView: View {
     private func dismissMenu() {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
             NSApp.sendAction(Selector(("dismiss:")), to: nil, from: nil)
+        }
+    }
+
+    // Thresholds mirror StatColorScale's "red" tier so the tab-bar alert dot
+    // agrees with whatever color that same metric is drawn in once you open it.
+    private func hasAlert(_ tab: MonitorTab) -> Bool {
+        switch tab {
+        case .cpu:
+            return systemMonitor.cpuUsage >= 80
+        case .memory:
+            guard systemMonitor.memoryUsage.total > 0 else { return false }
+            let pct = (systemMonitor.memoryUsage.used / systemMonitor.memoryUsage.total) * 100
+            return pct >= 85
+        case .disk:
+            guard systemMonitor.diskUsage.total > 0 else { return false }
+            let pct = ((systemMonitor.diskUsage.total - systemMonitor.diskUsage.free) / systemMonitor.diskUsage.total) * 100
+            return pct >= 80
+        case .battery:
+            return systemMonitor.batteryInfo.present
+                && !systemMonitor.batteryInfo.isCharging
+                && systemMonitor.batteryInfo.chargeLevel < 20
+        case .overview, .network, .power:
+            return false
         }
     }
 }
@@ -766,14 +832,9 @@ struct CPUSectionView: View {
     }
 
     private func cpuColor(_ usage: Double) -> Color {
-        switch usage {
-        case 0..<30: return .green
-        case 30..<60: return .blue
-        case 60..<80: return .orange
-        default: return .red
-        }
+        StatColorScale.cpu(usage)
     }
-    
+
     private func formatUptime(_ uptime: TimeInterval) -> String {
         let t = Int(uptime)
         let d = t / 86400; let h = (t % 86400) / 3600; let m = (t % 3600) / 60
@@ -1163,12 +1224,7 @@ struct MemorySectionView: View {
     }
     
     private func memoryColor(_ usage: Double) -> Color {
-        switch usage {
-        case 0..<50: return .green
-        case 50..<70: return .blue
-        case 70..<85: return .orange
-        default: return .red
-        }
+        StatColorScale.memory(usage)
     }
 
     private var memoryPressureLabel: String {
@@ -2322,13 +2378,9 @@ struct DiskSectionView: View {
     }
 
     private func diskColor(_ percent: Double) -> Color {
-        switch percent {
-        case 0..<60: return .mint
-        case 60..<80: return .orange
-        default: return .red
-        }
+        StatColorScale.disk(percent)
     }
-    
+
     private func formatGB(_ gb: Double) -> String {
         if gb >= 1000 {
             return String(format: "%.1f TB", gb / 1000)
@@ -3637,22 +3689,10 @@ struct OverviewSectionView: View {
                         .lineLimit(1)
                         .truncationMode(.middle)
                 }
-                HStack {
-                    Text("Serial Number")
-                        .font(.system(size: 10))
-                        .foregroundColor(.secondary)
-                    Spacer()
-                    Text(systemDetails.serialNumber.isEmpty ? "Loading..." : systemDetails.serialNumber)
-                        .font(.system(size: 10, weight: .medium, design: .monospaced))
-                }
-                HStack {
-                    Text("Build")
-                        .font(.system(size: 10))
-                        .foregroundColor(.secondary)
-                    Spacer()
-                    Text(systemDetails.buildNumber.isEmpty ? "Loading..." : systemDetails.buildNumber)
-                        .font(.system(size: 10, weight: .medium, design: .monospaced))
-                }
+                // Serial Number and Build were dropped from this quick-glance card —
+                // they're static values that never change between glances, and they
+                // were adding scroll length to the tab you land on by default. Both
+                // are still available in the main window (TabbedStatsView's System tab).
 
                 if !systemDetails.displays.isEmpty {
                     Divider().opacity(0.3)
@@ -3739,29 +3779,15 @@ struct OverviewSectionView: View {
     }
 
     private func cpuColor(_ usage: Double) -> Color {
-        switch usage {
-        case 0..<30: return .green
-        case 30..<60: return .blue
-        case 60..<80: return .orange
-        default: return .red
-        }
+        StatColorScale.cpu(usage)
     }
 
     private func memColor(_ pct: Double) -> Color {
-        switch pct {
-        case 0..<50: return .green
-        case 50..<70: return .blue
-        case 70..<85: return .orange
-        default: return .red
-        }
+        StatColorScale.memory(pct)
     }
 
     private func diskColor(_ pct: Double) -> Color {
-        switch pct {
-        case 0..<60: return .mint
-        case 60..<80: return .orange
-        default: return .red
-        }
+        StatColorScale.disk(pct)
     }
 }
 
