@@ -378,12 +378,12 @@ struct MenuBarDropdownView: View {
             }
             .scrollBounceBehavior(.basedOnSize)
         }
-        // Was a hard-coded 350x620 for every tab. Battery/Overview don't need
-        // anywhere near 620pt while CPU/Disk often do — letting height follow
-        // content (capped so it never grows unreasonably, floored so short
-        // tabs don't feel cramped) fits each tab instead of one-size-fits-all.
-        .frame(width: 350)
-        .frame(minHeight: 320, maxHeight: 620)
+        // Reverted: tried .frame(minHeight:maxHeight:) here to let height follow
+        // each tab's content, but SwiftUI's ScrollView doesn't report an ideal
+        // height up through MenuBarExtra's .window presentation — every tab
+        // collapsed to the 320pt floor instead of sizing to its own content.
+        // Back to the known-good fixed size.
+        .frame(width: 350, height: 620)
         .onAppear {
             bluetoothBatteries.preferences = preferences
         }
