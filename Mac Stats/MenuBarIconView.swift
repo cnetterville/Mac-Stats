@@ -93,6 +93,16 @@ struct MenuBarIconView: View {
             .fill(Color.white.opacity(0.25))
             .frame(width: 1, height: 14)
     }
+
+    // A dark backdrop chip behind each menu-bar sparkline. Without it, the line's
+    // visibility depended entirely on the menu bar's own background — nearly
+    // invisible over a busy wallpaper or a light-appearance menu bar. This gives
+    // every sparkline consistent contrast no matter what's behind it.
+    @ViewBuilder
+    private func sparklineBackdrop() -> some View {
+        RoundedRectangle(cornerRadius: 3)
+            .fill(Color.black.opacity(0.35))
+    }
     
     private func formatCompactUptime(_ uptime: TimeInterval) -> String {
         let totalSeconds = Int(uptime)
@@ -139,9 +149,10 @@ struct MenuBarIconView: View {
                     .foregroundColor(cpuUsageColor())
             }
             if preferences.showMenuBarCPUChart {
-                SparklineView(data: systemMonitor.cpuHistory, lineColor: cpuUsageColor(), lineWidth: 1.0,
+                SparklineView(data: systemMonitor.cpuHistory, lineColor: cpuUsageColor(), lineWidth: 1.6,
                               fixedMin: 0, fixedMax: 100)
                     .frame(width: 28, height: 16)
+                    .background(sparklineBackdrop())
             }
         }
         .frame(width: preferences.showMenuBarCPUChart ? 66 : 35)
@@ -175,9 +186,10 @@ struct MenuBarIconView: View {
                     .foregroundColor(memUsageColor(memPct))
             }
             if preferences.showMenuBarMemChart {
-                SparklineView(data: systemMonitor.memoryHistory, lineColor: memUsageColor(memPct), lineWidth: 1.0,
+                SparklineView(data: systemMonitor.memoryHistory, lineColor: memUsageColor(memPct), lineWidth: 1.6,
                               fixedMin: 0, fixedMax: 100)
                     .frame(width: 28, height: 16)
+                    .background(sparklineBackdrop())
             }
         }
         .frame(width: preferences.showMenuBarMemChart ? 66 : 35)
@@ -258,9 +270,10 @@ struct MenuBarIconView: View {
                     .foregroundColor(powerColor(for: watts))
             }
             if preferences.showMenuBarPowerChart {
-                SparklineView(data: systemMonitor.powerHistory, lineColor: powerColor(for: watts), lineWidth: 1.0,
+                SparklineView(data: systemMonitor.powerHistory, lineColor: powerColor(for: watts), lineWidth: 1.6,
                               fixedMin: 0)
                     .frame(width: 28, height: 16)
+                    .background(sparklineBackdrop())
             }
         }
         .frame(width: preferences.showMenuBarPowerChart ? 73 : 42)
@@ -286,8 +299,9 @@ struct MenuBarIconView: View {
                     .foregroundColor(tempColor(for: temp))
             }
             if preferences.showMenuBarTempChart {
-                SparklineView(data: tempHistory, lineColor: tempColor(for: temp), lineWidth: 1.0)
+                SparklineView(data: tempHistory, lineColor: tempColor(for: temp), lineWidth: 1.6)
                     .frame(width: 28, height: 16)
+                    .background(sparklineBackdrop())
             }
         }
         .frame(width: preferences.showMenuBarTempChart ? 73 : 42)
@@ -305,9 +319,10 @@ struct MenuBarIconView: View {
                     .font(dataFont)
             }
             if preferences.showMenuBarFanChart {
-                SparklineView(data: systemMonitor.fanHistory, lineColor: .cyan, lineWidth: 1.0,
+                SparklineView(data: systemMonitor.fanHistory, lineColor: .cyan, lineWidth: 1.6,
                               fixedMin: 0)
                     .frame(width: 28, height: 16)
+                    .background(sparklineBackdrop())
             }
         }
         .frame(width: preferences.showMenuBarFanChart ? 73 : 42)
