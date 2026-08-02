@@ -138,6 +138,24 @@ struct MenuBarIconView: View {
         .monospacedDigit()
     }
     
+    // Renders the mini chart in the user's chosen style (line sparkline or bar histogram).
+    @ViewBuilder
+    private func menuBarChart(data: [Double], color: Color,
+                              fixedMin: Double? = nil, fixedMax: Double? = nil) -> some View {
+        Group {
+            switch preferences.menuBarChartStyle {
+            case .line:
+                SparklineView(data: data, lineColor: color, lineWidth: 1.6,
+                              fixedMin: fixedMin, fixedMax: fixedMax)
+            case .bars:
+                BarHistogramView(data: data, barColor: color,
+                                 fixedMin: fixedMin, fixedMax: fixedMax)
+            }
+        }
+        .frame(width: 28, height: 16)
+        .background(sparklineBackdrop())
+    }
+
     @ViewBuilder
     private func cpuStatView() -> some View {
         HStack(spacing: 3) {
@@ -149,10 +167,8 @@ struct MenuBarIconView: View {
                     .foregroundColor(cpuUsageColor())
             }
             if preferences.showMenuBarCPUChart {
-                SparklineView(data: systemMonitor.cpuHistory, lineColor: cpuUsageColor(), lineWidth: 1.6,
-                              fixedMin: 0, fixedMax: 100)
-                    .frame(width: 28, height: 16)
-                    .background(sparklineBackdrop())
+                menuBarChart(data: systemMonitor.cpuHistory, color: cpuUsageColor(),
+                             fixedMin: 0, fixedMax: 100)
             }
         }
         .frame(width: preferences.showMenuBarCPUChart ? 66 : 35)
@@ -186,10 +202,8 @@ struct MenuBarIconView: View {
                     .foregroundColor(memUsageColor(memPct))
             }
             if preferences.showMenuBarMemChart {
-                SparklineView(data: systemMonitor.memoryHistory, lineColor: memUsageColor(memPct), lineWidth: 1.6,
-                              fixedMin: 0, fixedMax: 100)
-                    .frame(width: 28, height: 16)
-                    .background(sparklineBackdrop())
+                menuBarChart(data: systemMonitor.memoryHistory, color: memUsageColor(memPct),
+                             fixedMin: 0, fixedMax: 100)
             }
         }
         .frame(width: preferences.showMenuBarMemChart ? 66 : 35)
@@ -270,10 +284,8 @@ struct MenuBarIconView: View {
                     .foregroundColor(powerColor(for: watts))
             }
             if preferences.showMenuBarPowerChart {
-                SparklineView(data: systemMonitor.powerHistory, lineColor: powerColor(for: watts), lineWidth: 1.6,
-                              fixedMin: 0)
-                    .frame(width: 28, height: 16)
-                    .background(sparklineBackdrop())
+                menuBarChart(data: systemMonitor.powerHistory, color: powerColor(for: watts),
+                             fixedMin: 0)
             }
         }
         .frame(width: preferences.showMenuBarPowerChart ? 73 : 42)
@@ -299,9 +311,7 @@ struct MenuBarIconView: View {
                     .foregroundColor(tempColor(for: temp))
             }
             if preferences.showMenuBarTempChart {
-                SparklineView(data: tempHistory, lineColor: tempColor(for: temp), lineWidth: 1.6)
-                    .frame(width: 28, height: 16)
-                    .background(sparklineBackdrop())
+                menuBarChart(data: tempHistory, color: tempColor(for: temp))
             }
         }
         .frame(width: preferences.showMenuBarTempChart ? 73 : 42)
@@ -319,10 +329,8 @@ struct MenuBarIconView: View {
                     .font(dataFont)
             }
             if preferences.showMenuBarFanChart {
-                SparklineView(data: systemMonitor.fanHistory, lineColor: .cyan, lineWidth: 1.6,
-                              fixedMin: 0)
-                    .frame(width: 28, height: 16)
-                    .background(sparklineBackdrop())
+                menuBarChart(data: systemMonitor.fanHistory, color: .cyan,
+                             fixedMin: 0)
             }
         }
         .frame(width: preferences.showMenuBarFanChart ? 73 : 42)

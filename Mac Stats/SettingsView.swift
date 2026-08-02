@@ -68,6 +68,12 @@ struct SettingsView: View {
                 }
 
                 Section("Menu Bar Icon") {
+                    Picker("Chart Style", selection: $preferences.menuBarChartStyle) {
+                        ForEach(MenuBarChartStyle.allCases, id: \.self) { style in
+                            Text(style.name).tag(style)
+                        }
+                    }
+                    .pickerStyle(.segmented)
                     Toggle("Show CPU in Menu Bar", isOn: $preferences.showMenuBarCPU)
                     if preferences.showMenuBarCPU {
                         Toggle("  Show CPU Chart", isOn: $preferences.showMenuBarCPUChart)

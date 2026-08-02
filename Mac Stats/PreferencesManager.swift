@@ -53,6 +53,18 @@ enum TemperatureUnit: Int, CaseIterable {
     }
 }
 
+enum MenuBarChartStyle: Int, CaseIterable {
+    case line = 0
+    case bars = 1
+
+    var name: String {
+        switch self {
+        case .line: return "Line"
+        case .bars: return "Bars"
+        }
+    }
+}
+
 enum MenuBarStatID: String, CaseIterable, Identifiable, Codable {
     case cpu, memory, disk, network, uptime, power, cpuTemp, fanSpeed, battery
     var id: String { rawValue }
@@ -101,6 +113,7 @@ class PreferencesManager: ObservableObject {
         case showMenuBarPowerChart = "showMenuBarPowerChart"
         case showMenuBarTempChart = "showMenuBarTempChart"
         case showMenuBarFanChart = "showMenuBarFanChart"
+        case menuBarChartStyle = "menuBarChartStyle"
         case updateInterval = "updateInterval"
         case powerUpdateInterval = "powerUpdateInterval"
         case launchAtStartup = "launchAtStartup"
@@ -142,6 +155,7 @@ class PreferencesManager: ObservableObject {
     @Published var showMenuBarPowerChart: Bool = false
     @Published var showMenuBarTempChart: Bool = false
     @Published var showMenuBarFanChart: Bool = false
+    @Published var menuBarChartStyle: MenuBarChartStyle = .line
     @Published var updateInterval: TimeInterval = 3.0  // Increased from 2 to 3 seconds for menubar app
     @Published var powerUpdateInterval: TimeInterval = 60.0  // Increased from 30 to 60 seconds - reduces macmon calls
     @Published var launchAtStartup: Bool = false
@@ -236,6 +250,7 @@ class PreferencesManager: ObservableObject {
         UserDefaults.standard.set(showMenuBarPowerChart, forKey: Keys.showMenuBarPowerChart.rawValue)
         UserDefaults.standard.set(showMenuBarTempChart, forKey: Keys.showMenuBarTempChart.rawValue)
         UserDefaults.standard.set(showMenuBarFanChart, forKey: Keys.showMenuBarFanChart.rawValue)
+        UserDefaults.standard.set(menuBarChartStyle.rawValue, forKey: Keys.menuBarChartStyle.rawValue)
         UserDefaults.standard.set(updateInterval, forKey: Keys.updateInterval.rawValue)
         UserDefaults.standard.set(powerUpdateInterval, forKey: Keys.powerUpdateInterval.rawValue)
         UserDefaults.standard.set(launchAtStartup, forKey: Keys.launchAtStartup.rawValue)
@@ -293,6 +308,7 @@ class PreferencesManager: ObservableObject {
         showMenuBarPowerChart = UserDefaults.standard.object(forKey: Keys.showMenuBarPowerChart.rawValue) as? Bool ?? false
         showMenuBarTempChart = UserDefaults.standard.object(forKey: Keys.showMenuBarTempChart.rawValue) as? Bool ?? false
         showMenuBarFanChart = UserDefaults.standard.object(forKey: Keys.showMenuBarFanChart.rawValue) as? Bool ?? false
+        menuBarChartStyle = MenuBarChartStyle(rawValue: UserDefaults.standard.integer(forKey: Keys.menuBarChartStyle.rawValue)) ?? .line
         updateInterval = UserDefaults.standard.double(forKey: Keys.updateInterval.rawValue) != 0 ? UserDefaults.standard.double(forKey: Keys.updateInterval.rawValue) : 3.0  // Default 3 seconds
         powerUpdateInterval = UserDefaults.standard.double(forKey: Keys.powerUpdateInterval.rawValue) != 0 ? UserDefaults.standard.double(forKey: Keys.powerUpdateInterval.rawValue) : 60.0  // Default 60 seconds
         launchAtStartup = UserDefaults.standard.bool(forKey: Keys.launchAtStartup.rawValue)
@@ -346,7 +362,8 @@ class PreferencesManager: ObservableObject {
             $showMenuBarMemChart.map { _ in () }.eraseToAnyPublisher(),
             $showMenuBarPowerChart.map { _ in () }.eraseToAnyPublisher(),
             $showMenuBarTempChart.map { _ in () }.eraseToAnyPublisher(),
-            $showMenuBarFanChart.map { _ in () }.eraseToAnyPublisher()
+            $showMenuBarFanChart.map { _ in () }.eraseToAnyPublisher(),
+            $menuBarChartStyle.map { _ in () }.eraseToAnyPublisher()
         ])
         
         // Group 3: Update intervals and startup

@@ -78,6 +78,43 @@ struct SparklineView: View {
     }
 }
 
+// Bar histogram for the menu bar — one vertical bar per sample, newest on the
+// right. Drawn with Canvas rather than Swift Charts to stay crisp at ~16 pt tall.
+struct BarHistogramView: View {
+    let data: [Double]
+    let barColor: Color
+    var fixedMin: Double? = nil
+    var fixedMax: Double? = nil
+    var barWidth: CGFloat = 2
+    var barSpacing: CGFloat = 1
+
+    var body: some View {
+        Canvas { context, size in
+            guard !data.isEmpty else { return }
+
+            let slot = barWidth + barSpacing
+            let maxBars = max(1, Int((size.width + barSpacing) / slot))
+            let samples = data.suffix(maxBars)
+
+            let lo = fixedMin ?? samples.min() ?? 0
+            let hi = fixedMax ?? samples.max() ?? 1
+            let range = max(hi - lo, 0.001)
+
+            // Right-align so the newest sample hugs the right edge
+            var x = size.width - CGFloat(samples.count) * slot + barSpacing
+            for value in samples {
+                let fraction = min(max((value - lo) / range, 0), 1)
+                let barHeight = max(1, size.height * CGFloat(fraction))
+                let rect = CGRect(x: x, y: size.height - barHeight,
+                                  width: barWidth, height: barHeight)
+                context.fill(Path(roundedRect: rect, cornerRadius: 0.5),
+                             with: .color(barColor))
+                x += slot
+            }
+        }
+    }
+}
+
 // Multi-series sparkline using Swift Charts.
 struct MultiSeriesSparklineView: View {
     let series: [(data: [Double], color: Color)]
