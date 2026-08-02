@@ -138,18 +138,28 @@ struct MenuBarIconView: View {
         .monospacedDigit()
     }
     
+    // Zooms the chart into the data's actual range so low activity is still
+    // visible, while enforcing a minimum span so idle noise isn't amplified
+    // into full-height swings. Lower bound never goes negative.
+    private func autoDomain(for data: [Double], minSpan: Double) -> (min: Double, max: Double) {
+        guard let lo = data.min(), let hi = data.max() else { return (0, minSpan) }
+        let span = max((hi - lo) * 1.15, minSpan)
+        let lower = max(0, (hi + lo) / 2 - span / 2)
+        return (lower, lower + span)
+    }
+
     // Renders the mini chart in the user's chosen style (line sparkline or bar histogram).
     @ViewBuilder
-    private func menuBarChart(data: [Double], color: Color,
-                              fixedMin: Double? = nil, fixedMax: Double? = nil) -> some View {
+    private func menuBarChart(data: [Double], color: Color, minSpan: Double) -> some View {
+        let domain = autoDomain(for: data, minSpan: minSpan)
         Group {
             switch preferences.menuBarChartStyle {
             case .line:
                 SparklineView(data: data, lineColor: color, lineWidth: 1.6,
-                              fixedMin: fixedMin, fixedMax: fixedMax)
+                              fixedMin: domain.min, fixedMax: domain.max)
             case .bars:
                 BarHistogramView(data: data, barColor: color,
-                                 fixedMin: fixedMin, fixedMax: fixedMax)
+                                 fixedMin: domain.min, fixedMax: domain.max)
             }
         }
         .frame(width: 28, height: 16)
@@ -168,7 +178,7 @@ struct MenuBarIconView: View {
             }
             if preferences.showMenuBarCPUChart {
                 menuBarChart(data: systemMonitor.cpuHistory, color: cpuUsageColor(),
-                             fixedMin: 0, fixedMax: 100)
+                             minSpan: 15)
             }
         }
         .frame(width: preferences.showMenuBarCPUChart ? 66 : 35)
@@ -203,7 +213,7 @@ struct MenuBarIconView: View {
             }
             if preferences.showMenuBarMemChart {
                 menuBarChart(data: systemMonitor.memoryHistory, color: memUsageColor(memPct),
-                             fixedMin: 0, fixedMax: 100)
+                             minSpan: 10)
             }
         }
         .frame(width: preferences.showMenuBarMemChart ? 66 : 35)
@@ -285,7 +295,7 @@ struct MenuBarIconView: View {
             }
             if preferences.showMenuBarPowerChart {
                 menuBarChart(data: systemMonitor.powerHistory, color: powerColor(for: watts),
-                             fixedMin: 0)
+                             minSpan: 10)
             }
         }
         .frame(width: preferences.showMenuBarPowerChart ? 73 : 42)
@@ -311,7 +321,8 @@ struct MenuBarIconView: View {
                     .foregroundColor(tempColor(for: temp))
             }
             if preferences.showMenuBarTempChart {
-                menuBarChart(data: tempHistory, color: tempColor(for: temp))
+                menuBarChart(data: tempHistory, color: tempColor(for: temp),
+                             minSpan: 8)
             }
         }
         .frame(width: preferences.showMenuBarTempChart ? 73 : 42)
@@ -330,7 +341,7 @@ struct MenuBarIconView: View {
             }
             if preferences.showMenuBarFanChart {
                 menuBarChart(data: systemMonitor.fanHistory, color: .cyan,
-                             fixedMin: 0)
+                             minSpan: 500)
             }
         }
         .frame(width: preferences.showMenuBarFanChart ? 73 : 42)
