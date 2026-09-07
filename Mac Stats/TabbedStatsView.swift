@@ -89,7 +89,6 @@ struct TabbedStatsView: View {
             Text("Mac Stats")
                 .font(.largeTitle)
                 .fontWeight(.bold)
-                .glassTextVibrancy()
             
             Spacer()
             
@@ -137,11 +136,9 @@ struct TabbedStatsView: View {
             HStack(spacing: 6) {
                 Image(systemName: category.icon)
                     .font(.caption)
-                    .glassTextVibrancy()
                 Text(category.rawValue)
                     .font(.caption)
                     .fontWeight(.medium)
-                    .glassTextVibrancy()
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 6)

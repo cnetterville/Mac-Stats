@@ -161,12 +161,6 @@ extension View {
         background(Color(nsColor: .windowBackgroundColor).ignoresSafeArea())
     }
 
-    /// Real Liquid Glass provides its own adaptive contrast/vibrancy, so this
-    /// is now a no-op — kept only so existing call sites don't need editing.
-    func glassTextVibrancy() -> some View {
-        self
-    }
-
     /// A toolbar-style glass strip (header bars, tab strips) — a legitimate
     /// place for glass since it's floating chrome, not a content region.
     func glassToolbar(material: LiquidGlassMaterial = .headerView) -> some View {

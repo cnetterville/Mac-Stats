@@ -162,7 +162,7 @@ class WiFiManager: NSObject, ObservableObject, CLLocationManagerDelegate {
             print("No default WiFi interface found, trying alternative methods...")
             
             // Try network path monitoring as fallback
-            if let wifiStatus = getWiFiStatusFromNetworkPath() {
+            if let wifiStatus = getWiFiInfoFromNetworkPath() {
                 DispatchQueue.main.async {
                     self.wifiInfo = wifiStatus
                 }
@@ -224,7 +224,7 @@ class WiFiManager: NSObject, ObservableObject, CLLocationManagerDelegate {
             print("WiFi is enabled but SSID is unavailable")
             
             // Check if network path monitoring indicates WiFi is active
-            if let networkPathInfo = getWiFiStatusFromNetworkPath() {
+            if let networkPathInfo = getWiFiInfoFromNetworkPath() {
                 print("Network path method found WiFi connection")
                 isConnected = networkPathInfo.isConnected
                 networkName = networkPathInfo.networkName
@@ -237,14 +237,6 @@ class WiFiManager: NSObject, ObservableObject, CLLocationManagerDelegate {
                 networkName = hasLocationPermission ? "Connected Network" : "Connected (Name Hidden)"
                 signalStrength = -55 // Reasonable estimate
                 securityType = "Unknown"
-            } else {
-                // Try the alternative method as final fallback
-                if let alternativeInfo = getAlternativeWiFiInfo() {
-                    isConnected = alternativeInfo.isConnected
-                    networkName = alternativeInfo.networkName
-                    signalStrength = alternativeInfo.signalStrength
-                    securityType = alternativeInfo.securityType
-                }
             }
         }
         
@@ -287,37 +279,33 @@ class WiFiManager: NSObject, ObservableObject, CLLocationManagerDelegate {
         return status == .authorizedAlways
     }
     
-    private func getWiFiStatusFromNetworkPath() -> WiFiInfo? {
-        // Use NWPathMonitor to check current path with better detection
-        let pathMonitor = NWPathMonitor()
+    /// Detects WiFi state via NWPathMonitor when CoreWLAN can't provide details
+    /// (no default interface, or SSID hidden by privacy restrictions). Blocks the
+    /// calling thread for up to 2 seconds waiting for the first path update.
+    private func getWiFiInfoFromNetworkPath() -> WiFiInfo? {
+        let pathMonitor = NWPathMonitor(requiredInterfaceType: .wifi)
         let semaphore = DispatchSemaphore(value: 0)
         var result: WiFiInfo?
-        
+
         pathMonitor.pathUpdateHandler = { path in
-            print("Network path status: \(path.status), available interfaces: \(path.availableInterfaces)")
-            
-            // Check if WiFi is being used
-            let hasWiFi = path.usesInterfaceType(.wifi)
-            let hasEthernet = path.usesInterfaceType(.wiredEthernet)
-            let isSatisfied = path.status == .satisfied
-            
-            print("Network analysis - WiFi: \(hasWiFi), Ethernet: \(hasEthernet), Satisfied: \(isSatisfied)")
-            
-            if hasWiFi && isSatisfied {
+            print("Network path check - WiFi interface active: \(path.usesInterfaceType(.wifi)), status: \(path.status)")
+
+            let hasLocationPermission = self.checkLocationPermission()
+            if path.usesInterfaceType(.wifi) && path.status == .satisfied {
                 print("Network path confirms active WiFi connection")
                 result = WiFiInfo(
                     isConnected: true,
-                    networkName: self.checkLocationPermission() ? "WiFi Network (Details Limited)" : "WiFi Connected",
+                    networkName: hasLocationPermission ? "WiFi Network (Details Limited)" : "WiFi Connected",
                     signalStrength: -50, // Estimate for active connection
                     securityType: "Unknown",
                     hasPermission: true,
                     errorMessage: nil,
                     isWiFiEnabled: true,
                     linkQuality: 0.7,
-                    hasLocationPermission: self.checkLocationPermission()
+                    hasLocationPermission: hasLocationPermission
                 )
-            } else if hasWiFi && !isSatisfied {
-                // WiFi interface available but connection issues
+            } else if path.usesInterfaceType(.wifi) {
+                // WiFi interface exists but not connected
                 result = WiFiInfo(
                     isConnected: false,
                     networkName: "",
@@ -327,66 +315,17 @@ class WiFiManager: NSObject, ObservableObject, CLLocationManagerDelegate {
                     errorMessage: "WiFi interface detected but connection unsatisfied",
                     isWiFiEnabled: true,
                     linkQuality: 0.0,
-                    hasLocationPermission: self.checkLocationPermission()
+                    hasLocationPermission: hasLocationPermission
                 )
             }
-            
+
             semaphore.signal()
         }
-        
+
         pathMonitor.start(queue: DispatchQueue.global())
         _ = semaphore.wait(timeout: .now() + 2.0) // Wait up to 2 seconds
         pathMonitor.cancel()
-        
-        return result
-    }
-    
-    private func getAlternativeWiFiInfo() -> WiFiInfo? {
-        // Use NWPathMonitor to detect WiFi connectivity more reliably
-        let pathMonitor = NWPathMonitor(requiredInterfaceType: .wifi)
-        let semaphore = DispatchSemaphore(value: 0)
-        var result: WiFiInfo?
-        
-        pathMonitor.pathUpdateHandler = { path in
-            print("Alternative WiFi check - WiFi interface active: \(path.usesInterfaceType(.wifi)), status: \(path.status)")
-            
-            if path.usesInterfaceType(.wifi) && path.status == .satisfied {
-                // WiFi is active and connected
-                result = WiFiInfo(
-                    isConnected: true,
-                    networkName: self.checkLocationPermission() ? "Connected Network (Limited Info)" : "Connected (Name Hidden)",
-                    signalStrength: -50, // Reasonable estimate
-                    securityType: "Unknown",
-                    hasPermission: true,
-                    errorMessage: nil,
-                    isWiFiEnabled: true,
-                    linkQuality: 0.7,
-                    hasLocationPermission: self.checkLocationPermission()
-                )
-                print("Alternative method detected active WiFi connection")
-            } else if path.usesInterfaceType(.wifi) && path.status == .unsatisfied {
-                // WiFi interface exists but not connected
-                result = WiFiInfo(
-                    isConnected: false,
-                    networkName: "",
-                    signalStrength: -100,
-                    securityType: "",
-                    hasPermission: true,
-                    errorMessage: "WiFi interface available but not connected",
-                    isWiFiEnabled: true,
-                    linkQuality: 0.0,
-                    hasLocationPermission: self.checkLocationPermission()
-                )
-                print("Alternative method detected WiFi interface but not connected")
-            }
-            
-            semaphore.signal()
-        }
-        
-        pathMonitor.start(queue: DispatchQueue.global())
-        _ = semaphore.wait(timeout: .now() + 2.0) // Wait up to 2 seconds for more reliable results
-        pathMonitor.cancel()
-        
+
         return result
     }
     
@@ -462,10 +401,10 @@ class WiFiManager: NSObject, ObservableObject, CLLocationManagerDelegate {
         case .mode11n: return "Wi-Fi 4"
         case .mode11ac: return "Wi-Fi 5"
         case .mode11ax: return band == "6 GHz" ? "Wi-Fi 6E" : "Wi-Fi 6"
+        case .mode11be: return "Wi-Fi 7"
         @unknown default:
-            // CoreWLAN hasn't named this case in the SDK this was built
-            // against; the only standard newer than 802.11ax is Wi-Fi 7
-            // (802.11be), so that's the safe inference here.
+            // A standard newer than anything named in this SDK — report the
+            // newest one we know about rather than an empty string.
             return "Wi-Fi 7"
         }
     }

@@ -678,6 +678,7 @@ class SystemMonitor {
             // Transition from idle to active — refresh immediately and switch to fast intervals
             updateStats()
             installTimers()
+            resumeExternalIPRefresh()
         }
     }
 
@@ -686,6 +687,7 @@ class SystemMonitor {
         activeViewerCount = max(0, activeViewerCount - 1)
         if activeViewerCount == 0 {
             installTimers()
+            stopExternalIPRefresh()
         }
     }
 
@@ -738,17 +740,31 @@ class SystemMonitor {
         installTimers()
     }
     
-    // Start a timer to refresh external IP every 30 minutes
+    // External IP is only refreshed on this timer while a viewer is active —
+    // resumeExternalIPRefresh()/stopExternalIPRefresh() are driven by the viewer
+    // count so a hidden app makes no periodic network calls. The user-scheduled
+    // IP-change check (for email notifications) lives in ExternalIPManager and
+    // is intentionally unaffected.
     private func startExternalIPRefresh() {
-        // Refresh immediately
+        // One fetch at launch so cached data (menu bar dropdown, settings) is fresh.
         ExternalIPManager.shared.refreshExternalIP()
-        
-        // Then refresh every 30 minutes
+    }
+
+    private func resumeExternalIPRefresh() {
+        let manager = ExternalIPManager.shared
+        if let last = manager.lastUpdated {
+            if Date().timeIntervalSince(last) >= Constants.externalIPRefreshInterval {
+                manager.refreshExternalIP()
+            }
+        } else {
+            manager.refreshExternalIP()
+        }
+        externalIPRefreshTimer?.invalidate()
         externalIPRefreshTimer = Timer.scheduledTimer(withTimeInterval: Constants.externalIPRefreshInterval, repeats: true) { _ in
             ExternalIPManager.shared.refreshExternalIP()
         }
     }
-    
+
     private func stopExternalIPRefresh() {
         externalIPRefreshTimer?.invalidate()
         externalIPRefreshTimer = nil

@@ -16,13 +16,27 @@ class TemperatureMonitor {
     private static var lastTemperature: Double = 0.0
     private static var lastTemperatureTime: Date = Date.distantPast
     private static let cacheInterval: TimeInterval = 10.0 // Cache for 10 seconds - reduces macmon calls
-    
+
     // Prevent concurrent macmon executions
     private static var isFetchingTemperature = false
+
+    // Resolved once — installing macmon mid-session requires an app relaunch to detect.
+    private static let macmonPath: String? = [
+        "/opt/homebrew/bin/macmon",
+        "/usr/local/bin/macmon",
+        "/usr/bin/macmon",
+        "/opt/local/bin/macmon"
+    ].first { FileManager.default.fileExists(atPath: $0) }
+
+    // Sensor availability doesn't change while the app runs. Caching matters because
+    // hasTemperatureSensors() is called from SwiftUI view bodies, and the uncached
+    // probe can spawn a pmset subprocess with a multi-second wait.
+    private static var cachedHasSensors: Bool?
 
     static func updateCache(_ temperature: Double) {
         lastTemperature = temperature
         lastTemperatureTime = Date()
+        cachedHasSensors = true // a real SMC reading proves sensors exist
     }
 
     // Main method to get average CPU temperature
@@ -123,24 +137,14 @@ class TemperatureMonitor {
         return (state: state, pressure: pressure)
     }
     
-    // Check if real temperature sensors are available
+    // Check if real temperature sensors are available (result cached for the app session)
     static func hasTemperatureSensors() -> Bool {
-        // Check if macmon is available
-        if checkMacmonAvailability() {
-            return true
-        }
-        
-        // Check if we can get thermal state
-        if getThermalStateTemperature() > 0 {
-            return true
-        }
-        
-        // Check if sysctl provides temperature data
-        if getTemperatureFromSysctl() > 0 {
-            return true
-        }
-        
-        return false
+        if let cached = cachedHasSensors { return cached }
+        let available = checkMacmonAvailability()
+            || getThermalStateTemperature() > 0
+            || getTemperatureFromSysctl() > 0
+        cachedHasSensors = available
+        return available
     }
     
     // Get all current temperature values (if multiple sensors)
@@ -180,71 +184,61 @@ class TemperatureMonitor {
     
     // Method 1: Use macmon if available (most accurate)
     private static func getTemperatureFromMacmon() -> Double {
-        let commonPaths = [
-            "/opt/homebrew/bin/macmon",
-            "/usr/local/bin/macmon",
-            "/usr/bin/macmon",
-            "/opt/local/bin/macmon"
-        ]
-        
-        for path in commonPaths {
-            guard FileManager.default.fileExists(atPath: path) else { continue }
-            
-            let task = Process()
-            let pipe = Pipe()
-            
-            task.executableURL = URL(fileURLWithPath: path)
-            task.arguments = ["pipe", "-s", "1"]
-            task.standardOutput = pipe
-            task.standardError = Pipe() // Suppress stderr
-            
-            // Add timeout protection
-            task.terminationHandler = { _ in }
-            
-            do {
-                try task.run()
-                
-                // Wait with reduced timeout for faster failure (3 seconds instead of 5)
-                let timeoutDate = Date().addingTimeInterval(3.0)
-                while task.isRunning && Date() < timeoutDate {
-                    Thread.sleep(forTimeInterval: 0.05) // Check more frequently
-                }
-                
-                if task.isRunning {
-                    task.terminate()
-                    continue
-                }
-                
-                guard task.terminationStatus == 0 else { continue }
-                
-                let data = pipe.fileHandleForReading.readDataToEndOfFile()
-                guard let output = String(data: data, encoding: .utf8),
-                      let jsonData = output.data(using: .utf8),
-                      let json = try? JSONSerialization.jsonObject(with: jsonData) as? [String: Any] else {
-                    continue
-                }
-                
-                // UPDATED: Use the correct temperature keys from macmon
-                if let temp = json["temp"] as? [String: Any] {
-                    if let cpuTemp = temp["cpu_temp_avg"] as? Double, cpuTemp > 0 && cpuTemp < 150 {
-                        return cpuTemp
-                    }
-                }
-                
-                // Fallback: Try other temperature keys
-                let temperatureKeys = ["cpu_temp", "package_temp", "die_temp", "core_temp", "cpu_thermal"]
-                
-                for key in temperatureKeys {
-                    if let temp = json[key] as? Double, temp > 0 && temp < 150 {
-                        return temp
-                    }
-                }
-                
-            } catch {
-                continue
+        guard let path = macmonPath else { return 0.0 }
+
+        let task = Process()
+        let pipe = Pipe()
+
+        task.executableURL = URL(fileURLWithPath: path)
+        task.arguments = ["pipe", "-s", "1"]
+        task.standardOutput = pipe
+        task.standardError = Pipe() // Suppress stderr
+
+        // Add timeout protection
+        task.terminationHandler = { _ in }
+
+        do {
+            try task.run()
+
+            // Wait with reduced timeout for faster failure (3 seconds instead of 5)
+            let timeoutDate = Date().addingTimeInterval(3.0)
+            while task.isRunning && Date() < timeoutDate {
+                Thread.sleep(forTimeInterval: 0.05) // Check more frequently
             }
+
+            if task.isRunning {
+                task.terminate()
+                return 0.0
+            }
+
+            guard task.terminationStatus == 0 else { return 0.0 }
+
+            let data = pipe.fileHandleForReading.readDataToEndOfFile()
+            guard let output = String(data: data, encoding: .utf8),
+                  let jsonData = output.data(using: .utf8),
+                  let json = try? JSONSerialization.jsonObject(with: jsonData) as? [String: Any] else {
+                return 0.0
+            }
+
+            // Use the correct temperature keys from macmon
+            if let temp = json["temp"] as? [String: Any] {
+                if let cpuTemp = temp["cpu_temp_avg"] as? Double, cpuTemp > 0 && cpuTemp < 150 {
+                    return cpuTemp
+                }
+            }
+
+            // Fallback: Try other temperature keys
+            let temperatureKeys = ["cpu_temp", "package_temp", "die_temp", "core_temp", "cpu_thermal"]
+
+            for key in temperatureKeys {
+                if let temp = json[key] as? Double, temp > 0 && temp < 150 {
+                    return temp
+                }
+            }
+        } catch {
+            return 0.0
         }
-        
+
         return 0.0
     }
     
@@ -371,14 +365,7 @@ class TemperatureMonitor {
     
     // Helper method to check macmon availability
     private static func checkMacmonAvailability() -> Bool {
-        let commonPaths = [
-            "/opt/homebrew/bin/macmon",
-            "/usr/local/bin/macmon",
-            "/usr/bin/macmon",
-            "/opt/local/bin/macmon"
-        ]
-        
-        return commonPaths.contains { FileManager.default.fileExists(atPath: $0) }
+        return macmonPath != nil
     }
 }
 
