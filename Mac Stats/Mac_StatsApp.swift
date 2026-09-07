@@ -155,6 +155,7 @@ struct MenuBarDropdownView: View {
     @Environment(SystemMonitor.self) private var systemMonitor
     @EnvironmentObject var preferences: PreferencesManager
     @AppStorage("lastMenuTab") private var selectedTab: MonitorTab = .overview
+    @Namespace private var tabHighlightNS
     @State private var performanceExtras = PerformanceExtrasMonitor()
     @State private var storageExtras = StorageExtrasMonitor()
     @State private var bluetoothBatteries = BluetoothBatteryMonitor()
@@ -221,7 +222,7 @@ struct MenuBarDropdownView: View {
                     HStack(spacing: 2) {
                         ForEach(visibleTabs, id: \.self) { tab in
                             Button {
-                                withAnimation(.easeInOut(duration: 0.18)) {
+                                withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
                                     selectedTab = tab
                                 }
                             } label: {
@@ -246,15 +247,31 @@ struct MenuBarDropdownView: View {
                                 .foregroundColor(selectedTab == tab ? tab.color : .secondary)
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 6)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 8)
-                                        .fill(selectedTab == tab ? tab.color.opacity(0.15) : Color.clear)
-                                        .animation(.easeInOut(duration: 0.18), value: selectedTab)
-                                )
+                                .background {
+                                    // Elevated pill that slides between segments. The tab's
+                                    // color appears only in the icon/label and a faint border
+                                    // so selection reads as a control state, not a badge.
+                                    if selectedTab == tab {
+                                        RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                            .fill(.regularMaterial)
+                                            .overlay(
+                                                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                                    .strokeBorder(tab.color.opacity(0.35), lineWidth: 1)
+                                            )
+                                            .shadow(color: .black.opacity(0.2), radius: 2, y: 1)
+                                            .matchedGeometryEffect(id: "selectedTabPill", in: tabHighlightNS)
+                                    }
+                                }
+                                .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
                             }
                             .buttonStyle(.plain)
                         }
                     }
+                    .padding(3)
+                    .background(
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .fill(Color.primary.opacity(0.05))
+                    )
 
                     Spacer(minLength: 8)
 
