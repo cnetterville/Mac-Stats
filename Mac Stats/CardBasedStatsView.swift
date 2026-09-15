@@ -142,7 +142,7 @@ struct CardBasedStatsView: View {
                         HStack {
                             Text("Current Usage")
                                 .font(.subheadline)
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                             Spacer()
                             Text(String(format: "%.1f%%", systemMonitor.cpuUsage))
                                 .font(.subheadline)
@@ -162,11 +162,11 @@ struct CardBasedStatsView: View {
                     HStack {
                         HStack(spacing: 4) {
                             Image(systemName: "cpu.fill")
-                                .foregroundColor(.orange)
+                                .foregroundStyle(.orange)
                                 .font(.caption)
                             Text(systemMonitor.systemInfo.chipInfo.isEmpty ? "Loading..." : systemMonitor.systemInfo.chipInfo)
                                 .font(.caption)
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                                 .lineLimit(1)
                         }
                         
@@ -174,11 +174,11 @@ struct CardBasedStatsView: View {
                         
                         HStack(spacing: 4) {
                             Image(systemName: "clock")
-                                .foregroundColor(.blue)
+                                .foregroundStyle(.blue)
                                 .font(.caption)
                             Text("Multi-core")
                                 .font(.caption)
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                         }
                     }
                     
@@ -190,11 +190,11 @@ struct CardBasedStatsView: View {
                         VStack(alignment: .leading, spacing: 4) {
                             HStack {
                                 Image(systemName: "chart.line.uptrend.xyaxis")
-                                    .foregroundColor(.orange)
+                                    .foregroundStyle(.orange)
                                     .font(.caption)
                                 Text("Usage Trend")
                                     .font(.caption)
-                                    .foregroundColor(.secondary)
+                                    .foregroundStyle(.secondary)
                                 Spacer()
                                 
                                 let avgUsage = systemMonitor.cpuHistory.reduce(0, +) / Double(systemMonitor.cpuHistory.count)
@@ -204,11 +204,11 @@ struct CardBasedStatsView: View {
                                     Text("Avg: \(String(format: "%.1f%%", avgUsage))")
                                         .font(.caption)
                                         .monospacedDigit()
-                                        .foregroundColor(.secondary)
+                                        .foregroundStyle(.secondary)
                                     Text("Peak: \(String(format: "%.1f%%", maxUsage))")
                                         .font(.caption)
                                         .monospacedDigit()
-                                        .foregroundColor(usageColor(for: maxUsage, thresholds: (30, 70)))
+                                        .foregroundStyle(usageColor(for: maxUsage, thresholds: (30, 70)))
                                 }
                             }
                             
@@ -226,11 +226,11 @@ struct CardBasedStatsView: View {
                         Divider().opacity(0.5)
                         HStack {
                             Image(systemName: "chart.bar.fill")
-                                .foregroundColor(.orange)
+                                .foregroundStyle(.orange)
                                 .font(.caption)
                             Text("Load Average")
                                 .font(.caption)
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                             Spacer()
                             HStack(spacing: 12) {
                                 ForEach([
@@ -244,7 +244,7 @@ struct CardBasedStatsView: View {
                                             .monospacedDigit()
                                         Text(label)
                                             .font(.system(size: 8))
-                                            .foregroundColor(.secondary)
+                                            .foregroundStyle(.secondary)
                                     }
                                 }
                             }
@@ -255,13 +255,13 @@ struct CardBasedStatsView: View {
                     if !systemMonitor.cpuCoreUsages.isEmpty {
                         Divider().opacity(0.5)
                         HStack {
-                            Image(systemName: "cpu").foregroundColor(.orange).font(.caption)
-                            Text("Per-Core").font(.caption).foregroundColor(.secondary)
+                            Image(systemName: "cpu").foregroundStyle(.orange).font(.caption)
+                            Text("Per-Core").font(.caption).foregroundStyle(.secondary)
                             Spacer()
                             if systemMonitor.pCoreCount > 0 {
                                 HStack(spacing: 6) {
-                                    HStack(spacing: 3) { Circle().fill(Color.orange).frame(width: 5, height: 5); Text("P").font(.system(size: 8)).foregroundColor(.secondary) }
-                                    HStack(spacing: 3) { Circle().fill(Color.blue).frame(width: 5, height: 5); Text("E").font(.system(size: 8)).foregroundColor(.secondary) }
+                                    HStack(spacing: 3) { Circle().fill(Color.orange).frame(width: 5, height: 5); Text("P").font(.system(size: 8)).foregroundStyle(.secondary) }
+                                    HStack(spacing: 3) { Circle().fill(Color.blue).frame(width: 5, height: 5); Text("E").font(.system(size: 8)).foregroundStyle(.secondary) }
                                 }
                             }
                         }
@@ -275,11 +275,11 @@ struct CardBasedStatsView: View {
                         VStack(alignment: .leading, spacing: 4) {
                             HStack {
                                 Image(systemName: "thermometer")
-                                    .foregroundColor(.red)
+                                    .foregroundStyle(.red)
                                     .font(.subheadline)
                                 Text("Temperature")
                                     .font(.subheadline)
-                                    .foregroundColor(.secondary)
+                                    .foregroundStyle(.secondary)
                                 Spacer()
                                 
                                 VStack(alignment: .trailing, spacing: 2) {
@@ -289,7 +289,7 @@ struct CardBasedStatsView: View {
                                         .font(.subheadline)
                                         .fontWeight(.semibold)
                                         .monospacedDigit()
-                                        .foregroundColor(temperatureColor(for: systemMonitor.cpuTemperature))
+                                        .foregroundStyle(temperatureColor(for: systemMonitor.cpuTemperature))
                                     
                                     // Temperature sparkline
                                     if !systemMonitor.cpuTemperatureHistory.isEmpty {
@@ -307,18 +307,18 @@ struct CardBasedStatsView: View {
                             HStack {
                                 if TemperatureMonitor.hasTemperatureSensors() {
                                     Image(systemName: "checkmark.circle.fill")
-                                        .foregroundColor(.green)
+                                        .foregroundStyle(.green)
                                         .font(.caption)
                                     Text("Real sensors")
                                         .font(.caption)
-                                        .foregroundColor(.green)
+                                        .foregroundStyle(.green)
                                 } else {
                                     Image(systemName: "info.circle.fill")
-                                        .foregroundColor(.blue)
+                                        .foregroundStyle(.blue)
                                         .font(.caption)
                                     Text("Estimated")
                                         .font(.caption)
-                                        .foregroundColor(.secondary)
+                                        .foregroundStyle(.secondary)
                                 }
                                 
                                 Spacer()
@@ -332,11 +332,11 @@ struct CardBasedStatsView: View {
                                         Text("Avg: \(TemperatureMonitor.formatTemperature(avgTemp, unit: preferences.temperatureUnit, showBoth: false))")
                                             .font(.caption)
                                             .monospacedDigit()
-                                            .foregroundColor(.secondary)
+                                            .foregroundStyle(.secondary)
                                         Text("Peak: \(TemperatureMonitor.formatTemperature(maxTemp, unit: preferences.temperatureUnit, showBoth: false))")
                                             .font(.caption)
                                             .monospacedDigit()
-                                            .foregroundColor(temperatureColor(for: maxTemp))
+                                            .foregroundStyle(temperatureColor(for: maxTemp))
                                     }
                                 }
                                 
@@ -366,18 +366,18 @@ struct CardBasedStatsView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         HStack {
                             Image(systemName: "fan")
-                                .foregroundColor(.blue)
+                                .foregroundStyle(.blue)
                                 .font(.subheadline)
                             Text("Fan Speed")
                                 .font(.subheadline)
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                             Spacer()
                             
                             if systemMonitor.fanInfo.isEstimate {
                                 Text("No fans")
                                     .font(.subheadline)
                                     .fontWeight(.semibold)
-                                    .foregroundColor(.secondary)
+                                    .foregroundStyle(.secondary)
                             } else {
                                 VStack(alignment: .trailing, spacing: 2) {
                                     VStack(alignment: .trailing, spacing: 2) {
@@ -385,12 +385,12 @@ struct CardBasedStatsView: View {
                                             .font(.subheadline)
                                             .fontWeight(.semibold)
                                             .monospacedDigit()
-                                            .foregroundColor(fanSpeedColor(for: systemMonitor.fanInfo.rpm))
+                                            .foregroundStyle(fanSpeedColor(for: systemMonitor.fanInfo.rpm))
                                         if let target = systemMonitor.fanInfo.targetSpeeds.first {
                                             Text(String(format: "Target: %d RPM", target))
                                                 .font(.caption2)
                                                 .monospacedDigit()
-                                                .foregroundColor(.secondary)
+                                                .foregroundStyle(.secondary)
                                         }
                                     }
                                 }
@@ -400,11 +400,11 @@ struct CardBasedStatsView: View {
                         HStack {
                             HStack(spacing: 4) {
                                 Image(systemName: getThermalPressureIcon(for: systemMonitor.fanInfo.thermalState))
-                                    .foregroundColor(getThermalPressureColor(for: systemMonitor.fanInfo.thermalState))
+                                    .foregroundStyle(getThermalPressureColor(for: systemMonitor.fanInfo.thermalState))
                                     .font(.caption)
                                 Text("Thermal: \(systemMonitor.fanInfo.thermalPressure)")
                                     .font(.caption)
-                                    .foregroundColor(.secondary)
+                                    .foregroundStyle(.secondary)
                             }
 
                             Spacer()
@@ -413,7 +413,7 @@ struct CardBasedStatsView: View {
                                 Text(String(format: "%.0f%% of max", (systemMonitor.fanInfo.rpm / systemMonitor.fanInfo.maxRPM) * 100))
                                     .font(.caption)
                                     .monospacedDigit()
-                                    .foregroundColor(.secondary)
+                                    .foregroundStyle(.secondary)
                             }
                         }
 
@@ -436,16 +436,16 @@ struct CardBasedStatsView: View {
                         VStack(alignment: .leading, spacing: 8) {
                             HStack {
                                 Image(systemName: "list.bullet")
-                                    .foregroundColor(.orange)
+                                    .foregroundStyle(.orange)
                                     .font(.caption)
                                 Text("Top CPU Processes")
                                     .font(.caption)
-                                    .foregroundColor(.secondary)
+                                    .foregroundStyle(.secondary)
                                 Spacer()
                                 
                                 Text("\(systemMonitor.topProcesses.count) of \(systemMonitor.topProcesses.count) shown")
                                     .font(.caption)
-                                    .foregroundColor(.secondary)
+                                    .foregroundStyle(.secondary)
                                     .opacity(0.7)
                             }
                             
@@ -457,7 +457,7 @@ struct CardBasedStatsView: View {
                                 } else {
                                     Text("Loading...")
                                         .font(.subheadline)
-                                        .foregroundColor(.secondary)
+                                        .foregroundStyle(.secondary)
                                         .frame(maxWidth: .infinity, alignment: .center)
                                         .padding(.vertical, 10)
                                 }
@@ -479,7 +479,7 @@ struct CardBasedStatsView: View {
                         HStack {
                             Text("Used Memory")
                                 .font(.subheadline)
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                             Spacer()
                             Text(String(format: "%.1f GB / %.1f GB", systemMonitor.memoryUsage.used, systemMonitor.memoryUsage.total))
                                 .font(.subheadline)
@@ -504,7 +504,7 @@ struct CardBasedStatsView: View {
                                     .frame(width: 8, height: 8)
                                 Text("Free")
                                     .font(.caption)
-                                    .foregroundColor(.secondary)
+                                    .foregroundStyle(.secondary)
                             }
                             
                             Spacer()
@@ -516,11 +516,11 @@ struct CardBasedStatsView: View {
                                 Text(String(format: "%.1f GB", freeMemory))
                                     .font(.caption)
                                     .monospacedDigit()
-                                    .foregroundColor(.green)
+                                    .foregroundStyle(.green)
                                 Text(String(format: "%.1f%%", freePercent))
                                     .font(.caption2)
                                     .monospacedDigit()
-                                    .foregroundColor(.green)
+                                    .foregroundStyle(.green)
                             }
                         }
                         
@@ -531,7 +531,7 @@ struct CardBasedStatsView: View {
                                     .frame(width: 8, height: 8)
                                 Text("Used")
                                     .font(.caption)
-                                    .foregroundColor(.secondary)
+                                    .foregroundStyle(.secondary)
                             }
                             
                             Spacer()
@@ -543,11 +543,11 @@ struct CardBasedStatsView: View {
                                     .font(.caption)
                                     .fontWeight(.semibold)
                                     .monospacedDigit()
-                                    .foregroundColor(.blue)
+                                    .foregroundStyle(.blue)
                                 Text(String(format: "%.1f%%", usedPercent))
                                     .font(.caption2)
                                     .monospacedDigit()
-                                    .foregroundColor(.blue)
+                                    .foregroundStyle(.blue)
                             }
                         }
                         
@@ -559,7 +559,7 @@ struct CardBasedStatsView: View {
                                     .frame(width: 8, height: 8)
                                 Text("Pressure")
                                     .font(.caption)
-                                    .foregroundColor(.secondary)
+                                    .foregroundStyle(.secondary)
                             }
                             
                             Spacer()
@@ -567,7 +567,7 @@ struct CardBasedStatsView: View {
                             Text(memoryPressureText(for: systemMonitor.memoryUsage.used / systemMonitor.memoryUsage.total * 100))
                                 .font(.caption)
                                 .fontWeight(.medium)
-                                .foregroundColor(memoryPressureColor(for: systemMonitor.memoryUsage.used / systemMonitor.memoryUsage.total * 100))
+                                .foregroundStyle(memoryPressureColor(for: systemMonitor.memoryUsage.used / systemMonitor.memoryUsage.total * 100))
                         }
                     }
                     
@@ -577,9 +577,9 @@ struct CardBasedStatsView: View {
                         VStack(alignment: .leading, spacing: 4) {
                             HStack {
                                 Image(systemName: "square.3.layers.3d")
-                                    .foregroundColor(.blue).font(.caption)
+                                    .foregroundStyle(.blue).font(.caption)
                                 Text("Breakdown")
-                                    .font(.caption).foregroundColor(.secondary)
+                                    .font(.caption).foregroundStyle(.secondary)
                             }
                             memoryBreakdownRow(label: "App", value: systemMonitor.memoryComposition.app, color: .blue)
                             memoryBreakdownRow(label: "Wired", value: systemMonitor.memoryComposition.wired, color: .orange)
@@ -594,15 +594,15 @@ struct CardBasedStatsView: View {
                         HStack {
                             HStack(spacing: 4) {
                                 Image(systemName: "arrow.left.arrow.right")
-                                    .foregroundColor(.purple).font(.caption)
-                                Text("Swap").font(.caption).foregroundColor(.secondary)
+                                    .foregroundStyle(.purple).font(.caption)
+                                Text("Swap").font(.caption).foregroundStyle(.secondary)
                             }
                             Spacer()
                             Text(String(format: "%.1f / %.1f GB",
                                         systemMonitor.swapUsage.used,
                                         systemMonitor.swapUsage.total))
                                 .font(.caption).monospacedDigit()
-                                .foregroundColor(systemMonitor.swapUsage.used > 0 ? .orange : .secondary)
+                                .foregroundStyle(systemMonitor.swapUsage.used > 0 ? Color.orange : Color.secondary)
                         }
                     }
 
@@ -620,11 +620,11 @@ struct CardBasedStatsView: View {
                             .opacity(0.5)
                         HStack {
                             Image(systemName: "chart.line.uptrend.xyaxis")
-                                .foregroundColor(.blue)
+                                .foregroundStyle(.blue)
                                 .font(.caption)
                             Text("Memory Trend")
                                 .font(.caption)
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                         }
                         MemorySparklineView(data: systemMonitor.memoryHistory)
                             .frame(height: 40)
@@ -638,17 +638,17 @@ struct CardBasedStatsView: View {
                         VStack(alignment: .leading, spacing: 8) {
                             HStack {
                                 Image(systemName: "list.bullet")
-                                    .foregroundColor(.blue)
+                                    .foregroundStyle(.blue)
                                     .font(.caption)
                                 Text("Top Memory Processes")
                                     .font(.caption)
-                                    .foregroundColor(.secondary)
+                                    .foregroundStyle(.secondary)
                                 Spacer()
                                 
                                 let totalMemUsage = systemMonitor.topMemoryProcesses.prefix(5).reduce(0) { $0 + $1.memoryUsage }
                                 Text("Total: \(String(format: "%.1f%%", totalMemUsage))")
                                     .font(.caption)
-                                    .foregroundColor(.secondary)
+                                    .foregroundStyle(.secondary)
                                     .opacity(0.7)
                                     .monospacedDigit()
                             }
@@ -661,7 +661,7 @@ struct CardBasedStatsView: View {
                                 } else {
                                     Text("Loading...")
                                         .font(.subheadline)
-                                        .foregroundColor(.secondary)
+                                        .foregroundStyle(.secondary)
                                         .frame(maxWidth: .infinity, alignment: .center)
                                         .padding(.vertical, 10)
                                 }
@@ -681,7 +681,7 @@ struct CardBasedStatsView: View {
                     Spacer()
                     Text(preferences.networkMonitoringMode.name)
                         .font(.caption2)
-                        .foregroundColor(.secondary)
+                        .foregroundStyle(.secondary)
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)
                         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 4))
@@ -706,11 +706,11 @@ struct CardBasedStatsView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
                         Image(systemName: "arrow.up.circle.fill")
-                            .foregroundColor(.red)
+                            .foregroundStyle(.red)
                             .font(.subheadline)
                         Text("Upload")
                             .font(.subheadline)
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(.secondary)
                     }
                     
                     HStack {
@@ -718,7 +718,7 @@ struct CardBasedStatsView: View {
                             .font(.title3)
                             .fontWeight(.semibold)
                             .monospacedDigit()
-                            .foregroundColor(.red)
+                            .foregroundStyle(.red)
                         
                         Spacer()
                         
@@ -740,11 +740,11 @@ struct CardBasedStatsView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
                         Image(systemName: "arrow.down.circle.fill")
-                            .foregroundColor(.blue)
+                            .foregroundStyle(.blue)
                             .font(.subheadline)
                         Text("Download")
                             .font(.subheadline)
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(.secondary)
                     }
                     
                     HStack {
@@ -752,7 +752,7 @@ struct CardBasedStatsView: View {
                             .font(.title3)
                             .fontWeight(.semibold)
                             .monospacedDigit()
-                            .foregroundColor(.blue)
+                            .foregroundStyle(.blue)
                         
                         Spacer()
                         
@@ -776,7 +776,7 @@ struct CardBasedStatsView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Peak Speeds")
                             .font(.caption)
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(.secondary)
                         
                         HStack {
                             if let maxUpload = systemMonitor.uploadHistory.max() {
@@ -784,7 +784,7 @@ struct CardBasedStatsView: View {
                                 Text("↑ \(maxUploadFormatted.value) \(maxUploadFormatted.unit)")
                                     .font(.caption)
                                     .monospacedDigit()
-                                    .foregroundColor(.red)
+                                    .foregroundStyle(.red)
                             }
                             
                             if let maxDownload = systemMonitor.downloadHistory.max() {
@@ -792,7 +792,7 @@ struct CardBasedStatsView: View {
                                 Text("↓ \(maxDownloadFormatted.value) \(maxDownloadFormatted.unit)")
                                     .font(.caption)
                                     .monospacedDigit()
-                                    .foregroundColor(.blue)
+                                    .foregroundStyle(.blue)
                             }
                         }
                     }
@@ -802,7 +802,7 @@ struct CardBasedStatsView: View {
                     VStack(alignment: .trailing, spacing: 2) {
                         Text("Average")
                             .font(.caption)
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(.secondary)
                         
                         HStack {
                             if !systemMonitor.uploadHistory.isEmpty {
@@ -811,7 +811,7 @@ struct CardBasedStatsView: View {
                                 Text("↑ \(avgUploadFormatted.value) \(avgUploadFormatted.unit)")
                                     .font(.caption)
                                     .monospacedDigit()
-                                    .foregroundColor(.red)
+                                    .foregroundStyle(.red)
                             }
                             
                             if !systemMonitor.downloadHistory.isEmpty {
@@ -820,7 +820,7 @@ struct CardBasedStatsView: View {
                                 Text("↓ \(avgDownloadFormatted.value) \(avgDownloadFormatted.unit)")
                                     .font(.caption)
                                     .monospacedDigit()
-                                    .foregroundColor(.blue)
+                                    .foregroundStyle(.blue)
                             }
                         }
                     }
@@ -833,11 +833,11 @@ struct CardBasedStatsView: View {
                 
                 HStack {
                     Image(systemName: "network.badge.shield.half.filled")
-                        .foregroundColor(.green)
+                        .foregroundStyle(.green)
                         .font(.caption)
                     Text("Interface: \(preferences.selectedNetworkInterface)")
                         .font(.caption)
-                        .foregroundColor(.secondary)
+                        .foregroundStyle(.secondary)
                     Spacer()
                 }
             }
@@ -846,11 +846,11 @@ struct CardBasedStatsView: View {
                 Divider().opacity(0.5)
                 HStack {
                     Image(systemName: "network")
-                        .foregroundColor(.blue)
+                        .foregroundStyle(.blue)
                         .font(.subheadline)
                     Text("Local IP")
                         .font(.subheadline)
-                        .foregroundColor(.secondary)
+                        .foregroundStyle(.secondary)
                     Spacer()
                     Text(systemMonitor.localIPAddress)
                         .font(.subheadline)
@@ -864,11 +864,11 @@ struct CardBasedStatsView: View {
                     .opacity(0.5)
                 HStack {
                     Image(systemName: "globe")
-                        .foregroundColor(.green)
+                        .foregroundStyle(.green)
                         .font(.subheadline)
                     Text("External IP")
                         .font(.subheadline)
-                        .foregroundColor(.secondary)
+                        .foregroundStyle(.secondary)
                     Spacer()
                     HStack(spacing: 6) {
                         Text(externalIPManager.flagEmoji)
@@ -881,7 +881,7 @@ struct CardBasedStatsView: View {
                             if !externalIPManager.countryName.isEmpty {
                                 Text(externalIPManager.countryName)
                                     .font(.caption2)
-                                    .foregroundColor(.secondary)
+                                    .foregroundStyle(.secondary)
                             }
                         }
                     }
@@ -896,42 +896,42 @@ struct CardBasedStatsView: View {
                 VStack(spacing: 8) {
                     HStack {
                         Image(systemName: "info.circle")
-                            .foregroundColor(.blue)
+                            .foregroundStyle(.blue)
                             .font(.subheadline)
                         Text("Process Network Monitoring")
                             .font(.subheadline)
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(.secondary)
                         Spacer()
                     }
                     
                     Text("No network processes detected. This can happen for several reasons:")
                         .font(.caption)
-                        .foregroundColor(.secondary)
+                        .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                     
                     VStack(alignment: .leading, spacing: 4) {
                         HStack {
                             Text("•")
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                             Text("nettop requires elevated privileges for detailed traffic data")
                                 .font(.caption)
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                         }
                         
                         HStack {
                             Text("•")
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                             Text("No active network connections at the moment")
                                 .font(.caption)
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                         }
                         
                         HStack {
                             Text("•")
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                             Text("System security restrictions")
                                 .font(.caption)
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                         }
                     }
                     
@@ -942,11 +942,11 @@ struct CardBasedStatsView: View {
                         Text("💡 To enable detailed process monitoring:")
                             .font(.caption)
                             .fontWeight(.medium)
-                            .foregroundColor(.blue)
+                            .foregroundStyle(.blue)
                         
                         Text("Try running: sudo nettop -P -L 1 in Terminal to see if it works with elevated privileges")
                             .font(.caption)
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(.secondary)
                             .padding(.leading, 16)
                     }
                 }
@@ -955,16 +955,16 @@ struct CardBasedStatsView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
                         Image(systemName: "list.bullet")
-                            .foregroundColor(.green)
+                            .foregroundStyle(.green)
                             .font(.caption)
                         Text("Top Network Processes")
                             .font(.caption)
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(.secondary)
                         Spacer()
                         
                         Text("\(systemMonitor.topNetworkProcesses.count) active")
                             .font(.caption)
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(.secondary)
                             .opacity(0.7)
                     }
                     
@@ -991,18 +991,18 @@ struct CardBasedStatsView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Total Activity")
                                 .font(.caption)
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                             
                             HStack {
                                 Text("↑ \(totalUploadFormatted.value) \(totalUploadFormatted.unit)")
                                     .font(.caption)
                                     .monospacedDigit()
-                                    .foregroundColor(.red)
+                                    .foregroundStyle(.red)
                                 
                                 Text("↓ \(totalDownloadFormatted.value) \(totalDownloadFormatted.unit)")
                                     .font(.caption)
                                     .monospacedDigit()
-                                    .foregroundColor(.blue)
+                                    .foregroundStyle(.blue)
                             }
                         }
                         
@@ -1011,13 +1011,13 @@ struct CardBasedStatsView: View {
                         VStack(alignment: .trailing, spacing: 2) {
                             Text("Connections")
                                 .font(.caption)
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                             
                             let totalConnections = systemMonitor.topNetworkProcesses.reduce(0) { $0 + $1.connections }
                             Text("\(totalConnections)")
                                 .font(.caption)
                                 .monospacedDigit()
-                                .foregroundColor(.green)
+                                .foregroundStyle(.green)
                         }
                     }
                 } else {
@@ -1027,11 +1027,11 @@ struct CardBasedStatsView: View {
                     
                     HStack {
                         Image(systemName: "wifi.circle")
-                            .foregroundColor(.green)
+                            .foregroundStyle(.green)
                             .font(.caption)
                         Text("Showing active connections only (no traffic data available)")
                             .font(.caption)
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(.secondary)
                         Spacer()
                     }
                 }
@@ -1045,7 +1045,7 @@ struct CardBasedStatsView: View {
         HStack {
             HStack(spacing: 6) {
                 Image(systemName: getProcessIcon(for: processInfo.name))
-                    .foregroundColor(getProcessIconColor(for: processInfo.name))
+                    .foregroundStyle(getProcessIconColor(for: processInfo.name))
                     .font(.caption)
                     .frame(width: 12)
                 
@@ -1058,7 +1058,7 @@ struct CardBasedStatsView: View {
                     if processInfo.connections > 1 {
                         Text("\(processInfo.connections) connections")
                             .font(.caption2)
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(.secondary)
                     }
                 }
             }
@@ -1075,20 +1075,20 @@ struct CardBasedStatsView: View {
                         Text("↑ \(uploadFormatted.value) \(uploadFormatted.unit)")
                             .font(.caption2)
                             .monospacedDigit()
-                            .foregroundColor(.red)
+                            .foregroundStyle(.red)
                     }
                     
                     if processInfo.bytesIn > 0 {
                         Text("↓ \(downloadFormatted.value) \(downloadFormatted.unit)")
                             .font(.caption2)
                             .monospacedDigit()
-                            .foregroundColor(.blue)
+                            .foregroundStyle(.blue)
                     }
                 }
             } else {
                 Text("Active")
                     .font(.caption2)
-                    .foregroundColor(.green)
+                    .foregroundStyle(.green)
             }
         }
         .padding(.horizontal, 8)
@@ -1106,7 +1106,7 @@ struct CardBasedStatsView: View {
                         HStack {
                             Text("Used Space")
                                 .font(.subheadline)
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                             Spacer()
                             Text(String(format: "%.0f GB / %.0f GB", systemMonitor.diskUsage.total - systemMonitor.diskUsage.free, systemMonitor.diskUsage.total))
                                 .font(.subheadline)
@@ -1129,13 +1129,13 @@ struct CardBasedStatsView: View {
                                 .frame(width: 8, height: 8)
                             Text("Free")
                                 .font(.caption)
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                         }
                         Spacer()
                         Text(String(format: "%.0f GB", systemMonitor.diskUsage.free))
                             .font(.caption)
                             .monospacedDigit()
-                            .foregroundColor(.green)
+                            .foregroundStyle(.green)
                     }
                     
                     HStack {
@@ -1145,32 +1145,32 @@ struct CardBasedStatsView: View {
                                 .frame(width: 8, height: 8)
                             Text("Used")
                                 .font(.caption)
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                         }
                         Spacer()
                         Text(String(format: "%.1f%% (%.0f GB)", ((systemMonitor.diskUsage.total - systemMonitor.diskUsage.free) / systemMonitor.diskUsage.total) * 100, systemMonitor.diskUsage.total - systemMonitor.diskUsage.free))
                             .font(.caption)
                             .monospacedDigit()
-                            .foregroundColor(.purple)
+                            .foregroundStyle(.purple)
                     }
 
                     if systemMonitor.diskReadRate > 0 || systemMonitor.diskWriteRate > 0 {
                         Divider().opacity(0.5)
                         HStack {
                             HStack(spacing: 4) {
-                                Image(systemName: "arrow.down.circle.fill").foregroundColor(.mint).font(.caption)
-                                Text("Read").font(.caption).foregroundColor(.secondary)
+                                Image(systemName: "arrow.down.circle.fill").foregroundStyle(.mint).font(.caption)
+                                Text("Read").font(.caption).foregroundStyle(.secondary)
                             }
                             Spacer()
-                            Text(String(format: "%.1f MB/s", systemMonitor.diskReadRate)).font(.caption).monospacedDigit().foregroundColor(.mint)
+                            Text(String(format: "%.1f MB/s", systemMonitor.diskReadRate)).font(.caption).monospacedDigit().foregroundStyle(.mint)
                         }
                         HStack {
                             HStack(spacing: 4) {
-                                Image(systemName: "arrow.up.circle.fill").foregroundColor(.orange).font(.caption)
-                                Text("Write").font(.caption).foregroundColor(.secondary)
+                                Image(systemName: "arrow.up.circle.fill").foregroundStyle(.orange).font(.caption)
+                                Text("Write").font(.caption).foregroundStyle(.secondary)
                             }
                             Spacer()
-                            Text(String(format: "%.1f MB/s", systemMonitor.diskWriteRate)).font(.caption).monospacedDigit().foregroundColor(.orange)
+                            Text(String(format: "%.1f MB/s", systemMonitor.diskWriteRate)).font(.caption).monospacedDigit().foregroundStyle(.orange)
                         }
                     }
 
@@ -1180,9 +1180,9 @@ struct CardBasedStatsView: View {
                         VStack(alignment: .leading, spacing: 8) {
                             HStack {
                                 Image(systemName: "list.bullet")
-                                    .foregroundColor(.purple).font(.caption)
+                                    .foregroundStyle(.purple).font(.caption)
                                 Text("Top Disk I/O")
-                                    .font(.caption).foregroundColor(.secondary)
+                                    .font(.caption).foregroundStyle(.secondary)
                                 Spacer()
                             }
                             VStack(alignment: .leading, spacing: 6) {
@@ -1201,7 +1201,7 @@ struct CardBasedStatsView: View {
         HStack {
             HStack(spacing: 6) {
                 Image(systemName: getProcessIcon(for: proc.name))
-                    .foregroundColor(getProcessIconColor(for: proc.name))
+                    .foregroundStyle(getProcessIconColor(for: proc.name))
                     .font(.caption).frame(width: 12)
                 Text(proc.name)
                     .font(.caption).lineLimit(1).truncationMode(.tail)
@@ -1210,11 +1210,11 @@ struct CardBasedStatsView: View {
             VStack(alignment: .trailing, spacing: 1) {
                 if proc.bytesRead > 0 {
                     Text(String(format: "R: %.1f MB/s", proc.bytesRead / 1_000_000))
-                        .font(.caption2).monospacedDigit().foregroundColor(.mint)
+                        .font(.caption2).monospacedDigit().foregroundStyle(.mint)
                 }
                 if proc.bytesWritten > 0 {
                     Text(String(format: "W: %.1f MB/s", proc.bytesWritten / 1_000_000))
-                        .font(.caption2).monospacedDigit().foregroundColor(.orange)
+                        .font(.caption2).monospacedDigit().foregroundStyle(.orange)
                 }
             }
         }
@@ -1231,7 +1231,7 @@ struct CardBasedStatsView: View {
                     // No power data available from any source
                     HStack(spacing: 12) {
                         Image(systemName: "bolt.slash.fill")
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(.secondary)
                             .font(.title3)
                         VStack(alignment: .leading, spacing: 3) {
                             Text("Power data unavailable")
@@ -1239,7 +1239,7 @@ struct CardBasedStatsView: View {
                                 .fontWeight(.medium)
                             Text("macmon required for CPU/GPU watt readings. Install via: brew install macmon")
                                 .font(.caption)
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         Spacer()
@@ -1250,17 +1250,17 @@ struct CardBasedStatsView: View {
                         if systemMonitor.powerConsumptionInfo.totalSystemPower > 0 {
                             HStack {
                                 Image(systemName: "power")
-                                    .foregroundColor(.yellow)
+                                    .foregroundStyle(.yellow)
                                     .font(.subheadline)
                                 Text("Total System")
                                     .font(.subheadline)
-                                    .foregroundColor(.secondary)
+                                    .foregroundStyle(.secondary)
                                 Spacer()
                                 Text(String(format: "%.0f W", systemMonitor.powerConsumptionInfo.totalSystemPower))
                                     .font(.subheadline)
                                     .fontWeight(.semibold)
                                     .monospacedDigit()
-                                    .foregroundColor(.yellow)
+                                    .foregroundStyle(.yellow)
                             }
                         }
 
@@ -1289,11 +1289,11 @@ struct CardBasedStatsView: View {
                             Divider().opacity(0.5)
                             HStack {
                                 Image(systemName: "powerplug.fill")
-                                    .foregroundColor(.green)
+                                    .foregroundStyle(.green)
                                     .font(.subheadline)
                                 Text("Adapter")
                                     .font(.subheadline)
-                                    .foregroundColor(.secondary)
+                                    .foregroundStyle(.secondary)
                                 Spacer()
                                 VStack(alignment: .trailing, spacing: 1) {
                                     Text("\(adapter.wattage)W \(adapter.type)")
@@ -1302,7 +1302,7 @@ struct CardBasedStatsView: View {
                                     if adapter.model != "Unknown" && !adapter.model.isEmpty {
                                         Text(adapter.model)
                                             .font(.caption2)
-                                            .foregroundColor(.secondary)
+                                            .foregroundStyle(.secondary)
                                             .lineLimit(1)
                                             .truncationMode(.tail)
                                     }
@@ -1314,11 +1314,11 @@ struct CardBasedStatsView: View {
                             Divider().opacity(0.5)
                             HStack {
                                 Image(systemName: "chart.line.uptrend.xyaxis")
-                                    .foregroundColor(.yellow)
+                                    .foregroundStyle(.yellow)
                                     .font(.caption)
                                 Text("Power Trend")
                                     .font(.caption)
-                                    .foregroundColor(.secondary)
+                                    .foregroundStyle(.secondary)
                             }
                             PowerSparklineView(
                                 data: systemMonitor.powerHistory,
@@ -1342,7 +1342,7 @@ struct CardBasedStatsView: View {
                         HStack {
                             Text("Charge Level")
                                 .font(.subheadline)
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                             Spacer()
                             Text(String(format: "%.0f%%", systemMonitor.batteryInfo.chargeLevel))
                                 .font(.subheadline)
@@ -1401,7 +1401,7 @@ struct CardBasedStatsView: View {
                             HStack {
                                 Text("Charge Level")
                                     .font(.subheadline)
-                                    .foregroundColor(.secondary)
+                                    .foregroundStyle(.secondary)
                                 Spacer()
                                 Text(String(format: "%.0f%%", systemMonitor.upsInfo.chargeLevel))
                                     .font(.subheadline)
@@ -1429,12 +1429,12 @@ struct CardBasedStatsView: View {
                         HStack {
                             Text("Charging")
                                 .font(.subheadline)
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                             Spacer()
                             Text(systemMonitor.upsInfo.isCharging ? "Yes" : "No")
                                 .font(.subheadline)
                                 .fontWeight(.semibold)
-                                .foregroundColor(systemMonitor.upsInfo.isCharging ? .red : .green)
+                                .foregroundStyle(systemMonitor.upsInfo.isCharging ? .red : .green)
                         }
                     } else {
                         InfoRowView(label: "Power Source", value: systemMonitor.upsInfo.powerSource.isEmpty ? "AC Power" : systemMonitor.upsInfo.powerSource, 
@@ -1463,29 +1463,29 @@ struct CardBasedStatsView: View {
                         HStack {
                             Text("Network")
                                 .font(.subheadline)
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                             Spacer()
                             Text(wifiManager.wifiInfo.networkName)
                                 .font(.subheadline)
                                 .fontWeight(.semibold)
-                                .foregroundColor(.primary)
+                                .foregroundStyle(.primary)
                         }
                         
                         HStack {
                             Text("Signal Strength")
                                 .font(.subheadline)
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                             Spacer()
                             HStack(spacing: 4) {
                                 Text("\(wifiManager.wifiInfo.signalStrength) dBm")
                                     .font(.subheadline)
                                     .fontWeight(.semibold)
                                     .monospacedDigit()
-                                    .foregroundColor(getSignalStrengthColor(for: wifiManager.wifiInfo.signalStrength))
+                                    .foregroundStyle(getSignalStrengthColor(for: wifiManager.wifiInfo.signalStrength))
                                 
                                 Text("(\(wifiManager.getSignalStrengthPercentage())%)")
                                     .font(.caption)
-                                    .foregroundColor(.secondary)
+                                    .foregroundStyle(.secondary)
                             }
                         }
                         
@@ -1493,12 +1493,12 @@ struct CardBasedStatsView: View {
                             HStack {
                                 Text("Signal Quality")
                                     .font(.caption)
-                                    .foregroundColor(.secondary)
+                                    .foregroundStyle(.secondary)
                                 Spacer()
                                 Text(wifiManager.getSignalStrengthDescription())
                                     .font(.caption)
                                     .fontWeight(.semibold)
-                                    .foregroundColor(getSignalStrengthColor(for: wifiManager.wifiInfo.signalStrength))
+                                    .foregroundStyle(getSignalStrengthColor(for: wifiManager.wifiInfo.signalStrength))
                             }
                             
                             GlassProgressView(
@@ -1538,23 +1538,23 @@ struct CardBasedStatsView: View {
                         VStack(alignment: .leading, spacing: 8) {
                             HStack {
                                 Image(systemName: "exclamationmark.triangle.fill")
-                                    .foregroundColor(.orange)
+                                    .foregroundStyle(.orange)
                                     .font(.subheadline)
                                 Text("Permission Required")
                                     .font(.subheadline)
                                     .fontWeight(.semibold)
-                                    .foregroundColor(.orange)
+                                    .foregroundStyle(.orange)
                             }
                             
                             Text("WiFi information requires additional system permissions to access network details.")
                                 .font(.caption)
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                             
                             if let errorMessage = wifiManager.wifiInfo.errorMessage {
                                 Text(errorMessage)
                                     .font(.caption2)
-                                    .foregroundColor(.secondary)
+                                    .foregroundStyle(.secondary)
                                     .italic()
                             }
                         }
@@ -1563,17 +1563,17 @@ struct CardBasedStatsView: View {
                         VStack(alignment: .leading, spacing: 8) {
                             HStack {
                                 Image(systemName: "wifi.slash")
-                                    .foregroundColor(.secondary)
+                                    .foregroundStyle(.secondary)
                                     .font(.subheadline)
                                 Text("Not Connected")
                                     .font(.subheadline)
                                     .fontWeight(.semibold)
-                                    .foregroundColor(.secondary)
+                                    .foregroundStyle(.secondary)
                             }
                             
                             Text("Connect to a WiFi network to see detailed information.")
                                 .font(.caption)
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                         }
                     }
                     
@@ -1591,13 +1591,13 @@ struct CardBasedStatsView: View {
                                     .font(.caption)
                             }
                         }
-                        .foregroundColor(.blue)
+                        .foregroundStyle(.blue)
                         
                         Spacer()
                         
                         Text("Status: \(wifiManager.wifiInfo.hasPermission ? "Active" : "Limited")")
                             .font(.caption2)
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(.secondary)
                     }
                 }
             }
@@ -1609,11 +1609,11 @@ struct CardBasedStatsView: View {
         HStack {
             HStack(spacing: 4) {
                 Circle().fill(color).frame(width: 6, height: 6)
-                Text(label).font(.caption).foregroundColor(.secondary)
+                Text(label).font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
             Text(String(format: "%.1f GB", value))
-                .font(.caption).monospacedDigit().foregroundColor(color)
+                .font(.caption).monospacedDigit().foregroundStyle(color)
         }
     }
 

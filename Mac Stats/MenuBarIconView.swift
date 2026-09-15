@@ -25,7 +25,7 @@ struct MenuBarIconView: View {
                     .font(compactFont)
             }
         }
-        .foregroundColor(.white)
+        .foregroundStyle(.white)
         .frame(height: 22)
         .fixedSize(horizontal: true, vertical: false)
         .monospacedDigit()
@@ -127,7 +127,7 @@ struct MenuBarIconView: View {
         VStack(alignment: .center, spacing: compactSpacing) {
             Image(systemName: "clock")
                 .font(compactFont)
-                .foregroundColor(.green)
+                .foregroundStyle(.green)
                 .imageScale(.small)
             Text(formatCompactUptime(systemMonitor.systemInfo.uptime))
                 .font(dataFont)
@@ -174,7 +174,7 @@ struct MenuBarIconView: View {
                     .font(compactFont)
                 Text(systemMonitor.cpuUsage < 10 ? String(format: "%.0f%%", systemMonitor.cpuUsage) : String(format: "%02.0f%%", systemMonitor.cpuUsage))
                     .font(dataFont)
-                    .foregroundColor(cpuUsageColor())
+                    .foregroundStyle(cpuUsageColor())
             }
             if preferences.showMenuBarCPUChart {
                 menuBarChart(data: systemMonitor.cpuHistory, color: cpuUsageColor(),
@@ -209,7 +209,7 @@ struct MenuBarIconView: View {
                     .font(compactFont)
                 Text(String(format: "%.0f%%", memPct))
                     .font(dataFont)
-                    .foregroundColor(memUsageColor(memPct))
+                    .foregroundStyle(memUsageColor(memPct))
             }
             if preferences.showMenuBarMemChart {
                 menuBarChart(data: systemMonitor.memoryHistory, color: memUsageColor(memPct),
@@ -238,7 +238,7 @@ struct MenuBarIconView: View {
                 .font(compactFont)
             Text(String(format: "%.0f%%", used))
                 .font(dataFont)
-                .foregroundColor(diskUsageColor(used))
+                .foregroundStyle(diskUsageColor(used))
         }
         .frame(width: 35)
         .monospacedDigit()
@@ -261,7 +261,7 @@ struct MenuBarIconView: View {
         VStack(alignment: .leading, spacing: 1) {
             HStack(spacing: 2) {
                 Image(systemName: "arrow.up")
-                    .foregroundColor(.red)
+                    .foregroundStyle(.red)
                     .font(.system(size: 8, weight: .semibold))
                     .frame(width: 9, alignment: .center)
                 Text("\(uploadFormatted.value)\(uploadFormatted.unit)")
@@ -270,7 +270,7 @@ struct MenuBarIconView: View {
             }
             HStack(spacing: 2) {
                 Image(systemName: "arrow.down")
-                    .foregroundColor(.blue)
+                    .foregroundStyle(.blue)
                     .font(.system(size: 8, weight: .semibold))
                     .frame(width: 9, alignment: .center)
                 Text("\(downloadFormatted.value)\(downloadFormatted.unit)")
@@ -291,7 +291,7 @@ struct MenuBarIconView: View {
                     .font(compactFont)
                 Text(String(format: "%.0fW", watts))
                     .font(dataFont)
-                    .foregroundColor(powerColor(for: watts))
+                    .foregroundStyle(powerColor(for: watts))
             }
             if preferences.showMenuBarPowerChart {
                 menuBarChart(data: systemMonitor.powerHistory, color: powerColor(for: watts),
@@ -318,7 +318,7 @@ struct MenuBarIconView: View {
                     .font(compactFont)
                 Text(String(format: "%.0f\(unit)", value))
                     .font(dataFont)
-                    .foregroundColor(tempColor(for: temp))
+                    .foregroundStyle(tempColor(for: temp))
             }
             if preferences.showMenuBarTempChart {
                 menuBarChart(data: tempHistory, color: tempColor(for: temp),
@@ -365,14 +365,14 @@ struct MenuBarIconView: View {
             if showsBattery {
                 Text(String(format: "%.0f%%", battery.chargeLevel))
                     .font(dataFont)
-                    .foregroundColor(batteryLevelColor(battery.chargeLevel))
+                    .foregroundStyle(batteryLevelColor(battery.chargeLevel))
             } else {
                 let watts = systemMonitor.dcInPower > 0
                     ? systemMonitor.dcInPower
                     : systemMonitor.powerConsumptionInfo.totalSystemPower
                 Text(String(format: "%.0fW", watts))
                     .font(dataFont)
-                    .foregroundColor(powerColor(for: watts))
+                    .foregroundStyle(powerColor(for: watts))
             }
         }
         .frame(width: 42)

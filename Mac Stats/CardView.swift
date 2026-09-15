@@ -57,13 +57,13 @@ struct CardHeaderView: View {
             // Original design
             HStack(spacing: 8) {
                 Image(systemName: icon)
-                    .foregroundColor(color)
+                    .foregroundStyle(color)
                     .font(.title2)
                 
                 Text(title)
                     .font(.headline)
                     .fontWeight(.semibold)
-                    .foregroundColor(.primary)
+                    .foregroundStyle(.primary)
                 
                 Spacer()
             }
@@ -98,14 +98,14 @@ struct InfoRowView: View {
             HStack {
                 Text(label)
                     .font(.subheadline)
-                    .foregroundColor(.secondary)
+                    .foregroundStyle(.secondary)
                 
                 Spacer()
                 
                 Text(value)
                     .font(.subheadline)
                     .fontWeight(.semibold)
-                    .foregroundColor(valueColor)
+                    .foregroundStyle(valueColor)
             }
         }
     }

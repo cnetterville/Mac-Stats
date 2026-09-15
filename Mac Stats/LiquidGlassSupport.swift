@@ -241,13 +241,13 @@ struct EnhancedCardHeaderView: View {
     var body: some View {
         HStack(spacing: 8) {
             Image(systemName: icon)
-                .foregroundColor(color)
+                .foregroundStyle(color)
                 .font(.title2)
 
             Text(title)
                 .font(.headline)
                 .fontWeight(.semibold)
-                .foregroundColor(.primary)
+                .foregroundStyle(.primary)
 
             if showBadge && !badgeText.isEmpty {
                 Text(badgeText)
@@ -259,7 +259,7 @@ struct EnhancedCardHeaderView: View {
                     // that's already a glass layer, and glass can't sample
                     // glass, so a nested .glassEffect() here isn't valid.
                     .background(color.opacity(0.2), in: Capsule())
-                    .foregroundColor(color)
+                    .foregroundStyle(color)
             }
 
             Spacer()
@@ -299,7 +299,7 @@ struct EnhancedCompactStatsCard: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     Image(systemName: icon)
-                        .foregroundColor(color)
+                        .foregroundStyle(color)
                         .font(.title3)
 
                     Spacer()
@@ -307,21 +307,21 @@ struct EnhancedCompactStatsCard: View {
                     Text(title)
                         .font(.caption)
                         .fontWeight(.medium)
-                        .foregroundColor(.secondary)
+                        .foregroundStyle(.secondary)
                 }
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(value)
                         .font(.title2)
                         .fontWeight(.bold)
-                        .foregroundColor(.primary)
+                        .foregroundStyle(.primary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
 
                     if !subtitle.isEmpty {
                         Text(subtitle)
                             .font(.caption2)
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(.secondary)
                             .lineLimit(1)
                     }
                 }
@@ -355,14 +355,14 @@ struct GlassInfoRowView: View {
             HStack {
                 Text(label)
                     .font(.subheadline)
-                    .foregroundColor(.secondary)
+                    .foregroundStyle(.secondary)
 
                 Spacer()
 
                 Text(value)
                     .font(.subheadline)
                     .fontWeight(.semibold)
-                    .foregroundColor(valueColor)
+                    .foregroundStyle(valueColor)
             }
 
             if showSeparator {
@@ -408,7 +408,7 @@ struct GlassProgressView: View {
                     Text("\(Int((value / total) * 100))%")
                         .font(.caption)
                         .fontWeight(.medium)
-                        .foregroundColor(color)
+                        .foregroundStyle(color)
                 }
             }
 

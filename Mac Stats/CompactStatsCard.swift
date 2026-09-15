@@ -27,17 +27,17 @@ struct CompactStatsCard: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     Image(systemName: icon)
-                        .foregroundColor(color)
+                        .foregroundStyle(color)
                         .font(.title2)
                     
                     VStack(alignment: .leading, spacing: 2) {
                         Text(title)
                             .font(.caption)
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(.secondary)
                         Text(value)
                             .font(.title2)
                             .fontWeight(.bold)
-                            .foregroundColor(color)
+                            .foregroundStyle(color)
                             .monospacedDigit()
                     }
                     
@@ -47,7 +47,7 @@ struct CompactStatsCard: View {
                 if let subtitle {
                     Text(subtitle)
                         .font(.caption)
-                        .foregroundColor(.secondary)
+                        .foregroundStyle(.secondary)
                         .lineLimit(1)
                         .truncationMode(.tail)
                 }

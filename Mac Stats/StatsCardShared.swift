@@ -24,7 +24,7 @@ struct StatsProcessRow: View {
         let row = HStack {
             HStack(spacing: 6) {
                 Image(systemName: getProcessIcon(for: process.name))
-                    .foregroundColor(getProcessIconColor(for: process.name))
+                    .foregroundStyle(getProcessIconColor(for: process.name))
                     .font(.caption)
                     .frame(width: 12)
 
@@ -40,7 +40,7 @@ struct StatsProcessRow: View {
                 .font(.caption)
                 .fontWeight(.semibold)
                 .monospacedDigit()
-                .foregroundColor(usageColor(for: isCPUView ? process.cpuUsage : process.memoryUsage,
+                .foregroundStyle(usageColor(for: isCPUView ? process.cpuUsage : process.memoryUsage,
                                             thresholds: isCPUView ? (30, 70) : (5, 15)))
                 .frame(width: 45, alignment: .trailing)
         }
@@ -52,7 +52,7 @@ struct StatsProcessRow: View {
         } else {
             row
                 .background(Color(NSColor.controlBackgroundColor).opacity(0.5))
-                .cornerRadius(6)
+                .clipShape(RoundedRectangle(cornerRadius: 6))
         }
     }
 }

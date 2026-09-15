@@ -51,12 +51,12 @@ struct SettingsView: View {
                         Text("Logged Samples")
                         Spacer()
                         Text("\(statsHistory.rowCount)")
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(.secondary)
                             .monospacedDigit()
                     }
                     Text("Mac Stats quietly logs CPU, memory, disk, temperature, power, and battery once a minute to a CSV file, even when no window is open — up to about two weeks of history.")
                         .font(.caption)
-                        .foregroundColor(.secondary)
+                        .foregroundStyle(.secondary)
                     HStack {
                         Button("Reveal in Finder") {
                             statsHistory.revealInFinder()
@@ -103,12 +103,12 @@ struct SettingsView: View {
                 Section("Menu Bar Order") {
                     Text("Drag rows to reorder stats in the menu bar")
                         .font(.caption)
-                        .foregroundColor(.secondary)
+                        .foregroundStyle(.secondary)
                     List {
                         ForEach(preferences.menuBarStatOrder) { stat in
                             HStack(spacing: 10) {
                                 Image(systemName: stat.icon)
-                                    .foregroundColor(.secondary)
+                                    .foregroundStyle(.secondary)
                                     .frame(width: 20)
                                 Text(stat.label)
                             }
@@ -135,7 +135,7 @@ struct SettingsView: View {
                         
                         Text("Refresh every \(String(format: "%.1f", preferences.updateInterval)) seconds")
                             .font(.caption)
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(.secondary)
                     }
                     
                     VStack(alignment: .leading, spacing: 8) {
@@ -152,7 +152,7 @@ struct SettingsView: View {
                         
                         Text("Refresh macmon power data every \(Int(preferences.powerUpdateInterval)) seconds")
                             .font(.caption)
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(.secondary)
                     }
                 }
                 
@@ -165,14 +165,14 @@ struct SettingsView: View {
                         Text("Version")
                         Spacer()
                         Text(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "Unknown")
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(.secondary)
                     }
                     
                     HStack {
                         Text("Build")
                         Spacer()
                         Text(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "Unknown")
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(.secondary)
                     }
                 }
             }
@@ -231,18 +231,18 @@ struct NetworkSettingsView: View {
                     
                     Text(preferences.networkMonitoringMode.description)
                         .font(.caption)
-                        .foregroundColor(.secondary)
+                        .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 
                 if preferences.networkMonitoringMode == .process {
                     HStack {
                         Image(systemName: "info.circle")
-                            .foregroundColor(.blue)
+                            .foregroundStyle(.blue)
                             .font(.caption)
                         Text("Process monitoring may require elevated permissions for detailed data.")
                             .font(.caption)
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(.secondary)
                         Spacer()
                     }
                 }
@@ -285,7 +285,7 @@ struct NetworkSettingsView: View {
                             Text("Notification Throttle")
                             Spacer()
                             Text(formatNotificationInterval(preferences.ipChangeNotificationInterval))
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                         }
                         
                         Slider(value: $preferences.ipChangeNotificationInterval, in: 60...3600, step: 60) {
@@ -301,7 +301,7 @@ struct NetworkSettingsView: View {
                         
                         Text("Minimum time between notifications to prevent spam")
                             .font(.caption)
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(.secondary)
                     }
                 }
             }
@@ -315,7 +315,7 @@ struct NetworkSettingsView: View {
                             Text("Check Every")
                             Spacer()
                             Text(formatTimeInterval(preferences.scheduledIPCheckInterval))
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                         }
                         
                         Slider(value: $preferences.scheduledIPCheckInterval, in: 300...7200, step: 300) {
@@ -330,14 +330,14 @@ struct NetworkSettingsView: View {
                         
                         Text("Automatically checks for IP changes at the specified interval")
                             .font(.caption)
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(.secondary)
                     }
                 }
                 
                 if preferences.scheduledIPCheckEnabled && !preferences.ipChangeNotificationEnabled {
                     Text("⚠️ Enable IP Change Notifications above to receive alerts when changes are detected")
                         .font(.caption)
-                        .foregroundColor(.orange)
+                        .foregroundStyle(.orange)
                         .padding(.top, 4)
                 }
             }
@@ -361,7 +361,7 @@ struct NetworkSettingsView: View {
                         Text("Current IP:")
                         Spacer()
                         Text(currentIP)
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(.secondary)
                             .textSelection(.enabled)
                     }
                 }
@@ -371,7 +371,7 @@ struct NetworkSettingsView: View {
                         Text("Last Updated:")
                         Spacer()
                         Text(lastUpdated.formatted(date: .omitted, time: .shortened))
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(.secondary)
                     }
                 }
             }
@@ -507,14 +507,14 @@ struct NotificationSettingsView: View {
                     if !testResultMessage.isEmpty {
                         Text(testResultMessage)
                             .font(.caption)
-                            .foregroundColor(testResultColor)
+                            .foregroundStyle(testResultColor)
                             .padding(.top, 2)
                     }
                     
                     if !preferences.mailjetToEmail.isEmpty {
                         Text("Notifications will be sent to: \(preferences.mailjetToEmail)")
                             .font(.caption)
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(.secondary)
                             .padding(.top, 2)
                     }
                 }
@@ -526,11 +526,11 @@ struct NotificationSettingsView: View {
                 if preferences.upsPowerChangeNotificationEnabled && preferences.mailjetEmailEnabled {
                     Text("You will receive email notifications when your UPS switches between AC power and battery power.")
                         .font(.caption)
-                        .foregroundColor(.secondary)
+                        .foregroundStyle(.secondary)
                 } else if preferences.upsPowerChangeNotificationEnabled && !preferences.mailjetEmailEnabled {
                     Text("Please enable and configure Mailjet email notifications above to receive UPS power change alerts.")
                         .font(.caption)
-                        .foregroundColor(.orange)
+                        .foregroundStyle(.orange)
                 }
             }
             
@@ -542,7 +542,7 @@ struct NotificationSettingsView: View {
                         Text("Alert Threshold")
                         Spacer()
                         Text("\(Int(preferences.bluetoothLowBatteryThreshold))%")
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(.secondary)
                             .monospacedDigit()
                     }
                     Slider(value: $preferences.bluetoothLowBatteryThreshold, in: 5...50, step: 5)
@@ -550,11 +550,11 @@ struct NotificationSettingsView: View {
                     if preferences.mailjetEmailEnabled {
                         Text("You will receive an email when a connected Bluetooth keyboard, mouse, trackpad, or other peripheral drops below this battery level.")
                             .font(.caption)
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(.secondary)
                     } else {
                         Text("Please enable and configure Mailjet email notifications above to receive low battery alerts.")
                             .font(.caption)
-                            .foregroundColor(.orange)
+                            .foregroundStyle(.orange)
                     }
                 }
             }
@@ -565,11 +565,11 @@ struct NotificationSettingsView: View {
                 if preferences.ipChangeNotificationEnabled && preferences.mailjetEmailEnabled {
                     Text("You will receive email notifications when your external IP address changes.")
                         .font(.caption)
-                        .foregroundColor(.secondary)
+                        .foregroundStyle(.secondary)
                 } else if preferences.ipChangeNotificationEnabled && !preferences.mailjetEmailEnabled {
                     Text("Please enable and configure Mailjet email notifications above to receive IP change alerts.")
                         .font(.caption)
-                        .foregroundColor(.orange)
+                        .foregroundStyle(.orange)
                 }
             }
         }

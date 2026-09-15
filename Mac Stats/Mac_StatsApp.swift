@@ -244,7 +244,7 @@ struct MenuBarDropdownView: View {
                                     Text(tab.shortLabel)
                                         .font(.system(size: 9, weight: selectedTab == tab ? .semibold : .regular))
                                 }
-                                .foregroundColor(selectedTab == tab ? tab.color : .secondary)
+                                .foregroundStyle(selectedTab == tab ? tab.color : .secondary)
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 6)
                                 .background {
@@ -282,7 +282,7 @@ struct MenuBarDropdownView: View {
                         } label: {
                             Image(systemName: "macwindow")
                                 .font(.system(size: 12))
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                                 .frame(width: 24, height: 24)
                                 .contentShape(Rectangle())
                         }
@@ -295,7 +295,7 @@ struct MenuBarDropdownView: View {
                         } label: {
                             Image(systemName: "gearshape.fill")
                                 .font(.system(size: 12))
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                                 .frame(width: 24, height: 24)
                                 .contentShape(Rectangle())
                         }
@@ -309,7 +309,7 @@ struct MenuBarDropdownView: View {
                         } label: {
                             Image(systemName: "power")
                                 .font(.system(size: 12))
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                                 .frame(width: 24, height: 24)
                                 .contentShape(Rectangle())
                         }
@@ -328,10 +328,10 @@ struct MenuBarDropdownView: View {
                             HStack(spacing: 3) {
                                 Image(systemName: systemMonitor.batteryInfo.isCharging ? "bolt.fill" : "battery.100")
                                     .font(.system(size: 9))
-                                    .foregroundColor(pct < 20 ? .red : pct < 40 ? .orange : .green)
+                                    .foregroundStyle(pct < 20 ? .red : pct < 40 ? .orange : .green)
                                 Text("\(Int(pct))%")
                                     .font(.system(size: 10, weight: .medium, design: .monospaced))
-                                    .foregroundColor(pct < 20 ? .red : pct < 40 ? .orange : .primary.opacity(0.7))
+                                    .foregroundStyle(pct < 20 ? Color.red : pct < 40 ? Color.orange : Color.primary.opacity(0.7))
                             }
                         }
 
@@ -345,12 +345,12 @@ struct MenuBarDropdownView: View {
                                 Image(systemName: systemMonitor.timeMachineInfo.isBackingUp
                                       ? "arrow.clockwise.circle.fill" : "clock.arrow.circlepath")
                                     .font(.system(size: 9))
-                                    .foregroundColor(systemMonitor.timeMachineInfo.isBackingUp ? .blue : .secondary)
+                                    .foregroundStyle(systemMonitor.timeMachineInfo.isBackingUp ? Color.blue : Color.secondary)
                                 Text(systemMonitor.timeMachineInfo.isBackingUp
                                      ? "Backing up"
                                      : tmShortString(systemMonitor.timeMachineInfo.lastBackupDate))
                                     .font(.system(size: 10, weight: .medium))
-                                    .foregroundColor(.primary.opacity(0.7))
+                                    .foregroundStyle(.primary.opacity(0.7))
                             }
                         }
                     }
@@ -488,10 +488,10 @@ struct CPUSectionView: View {
                         VStack(spacing: 2) {
                             Text(String(format: "%.0f", systemMonitor.cpuUsage))
                                 .font(.system(size: 28, weight: .bold, design: .rounded))
-                                .foregroundColor(cpuColor(systemMonitor.cpuUsage))
+                                .foregroundStyle(cpuColor(systemMonitor.cpuUsage))
                             Text("%")
                                 .font(.system(size: 12, weight: .medium))
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                         }
                     }
                     
@@ -505,11 +505,11 @@ struct CPUSectionView: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("Temperature")
                                     .font(.system(size: 9, weight: .medium))
-                                    .foregroundColor(.secondary)
+                                    .foregroundStyle(.secondary)
                                 
                                 Text(formatTemp(systemMonitor.cpuTemperature))
                                     .font(.system(size: 14, weight: .semibold, design: .rounded))
-                                    .foregroundColor(temperatureColor(systemMonitor.cpuTemperature))
+                                    .foregroundStyle(temperatureColor(systemMonitor.cpuTemperature))
                                     .minimumScaleFactor(0.8)
                                     .lineLimit(1)
                             }
@@ -527,7 +527,7 @@ struct CPUSectionView: View {
                                 .frame(width: 6, height: 6)
                             Text(cpuStatus(systemMonitor.cpuUsage))
                                 .font(.system(size: 11, weight: .medium))
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                         }
                     }
                     
@@ -540,15 +540,15 @@ struct CPUSectionView: View {
                     HStack {
                         Text("Usage History")
                             .font(.system(size: 11, weight: .semibold))
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(.secondary)
                         Spacer()
                         HStack(spacing: 4) {
                             Image(systemName: "clock")
                                 .font(.system(size: 9))
-                                .foregroundColor(.secondary.opacity(0.7))
+                                .foregroundStyle(.secondary.opacity(0.7))
                             Text(formatUptime(systemMonitor.systemInfo.uptime))
                                 .font(.system(size: 9, design: .monospaced))
-                                .foregroundColor(.secondary.opacity(0.7))
+                                .foregroundStyle(.secondary.opacity(0.7))
                         }
                     }
                     
@@ -562,7 +562,7 @@ struct CPUSectionView: View {
                             .overlay(
                                 Text("Loading...")
                                     .font(.system(size: 10))
-                                    .foregroundColor(.secondary)
+                                    .foregroundStyle(.secondary)
                             )
                     }
                 }
@@ -575,17 +575,17 @@ struct CPUSectionView: View {
                         HStack {
                             Text("Per-Core Usage")
                                 .font(.system(size: 11, weight: .semibold))
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                             Spacer()
                             if systemMonitor.pCoreCount > 0 {
                                 HStack(spacing: 8) {
                                     HStack(spacing: 3) {
                                         Circle().fill(Color.orange).frame(width: 6, height: 6)
-                                        Text("P-cores").font(.system(size: 9)).foregroundColor(.secondary)
+                                        Text("P-cores").font(.system(size: 9)).foregroundStyle(.secondary)
                                     }
                                     HStack(spacing: 3) {
                                         Circle().fill(Color.blue).frame(width: 6, height: 6)
-                                        Text("E-cores").font(.system(size: 9)).foregroundColor(.secondary)
+                                        Text("E-cores").font(.system(size: 9)).foregroundStyle(.secondary)
                                     }
                                 }
                             }
@@ -606,7 +606,7 @@ struct CPUSectionView: View {
                     HStack(spacing: 0) {
                         Text("Load Avg")
                             .font(.system(size: 10, weight: .medium))
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(.secondary)
                         Spacer()
                         ForEach([(systemMonitor.cpuLoadAverages.one, "1m"),
                                  (systemMonitor.cpuLoadAverages.five, "5m"),
@@ -614,10 +614,10 @@ struct CPUSectionView: View {
                             VStack(spacing: 2) {
                                 Text(String(format: "%.2f", value))
                                     .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                                    .foregroundColor(value > 4 ? .red : value > 2 ? .orange : .primary)
+                                    .foregroundStyle(value > 4 ? Color.red : value > 2 ? Color.orange : Color.primary)
                                 Text(label)
                                     .font(.system(size: 8))
-                                    .foregroundColor(.secondary)
+                                    .foregroundStyle(.secondary)
                             }
                             .frame(width: 44)
                         }
@@ -632,24 +632,24 @@ struct CPUSectionView: View {
                     HStack(spacing: 0) {
                         Text("Frequency")
                             .font(.system(size: 10, weight: .medium))
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(.secondary)
                         Spacer()
                         VStack(spacing: 2) {
                             Text(formatGHz(freq.pCoreMHz))
                                 .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                                .foregroundColor(.orange)
+                                .foregroundStyle(.orange)
                             Text("P-cores")
                                 .font(.system(size: 8))
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                         }
                         .frame(width: 64)
                         VStack(spacing: 2) {
                             Text(formatGHz(freq.eCoreMHz))
                                 .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                                .foregroundColor(.blue)
+                                .foregroundStyle(.blue)
                             Text("E-cores")
                                 .font(.system(size: 8))
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                         }
                         .frame(width: 64)
                     }
@@ -665,15 +665,15 @@ struct CPUSectionView: View {
                         HStack(spacing: 5) {
                             Image(systemName: "fanblades.fill")
                                 .font(.system(size: 10))
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                             Text("Fans")
                                 .font(.system(size: 10, weight: .medium))
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                         }
                         Spacer()
                         Text(fanSpeedText(systemMonitor.fanInfo))
                             .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                            .foregroundColor(.primary)
+                            .foregroundStyle(.primary)
                     }
                     .padding(.horizontal, 20)
                     .padding(.vertical, 10)
@@ -684,7 +684,7 @@ struct CPUSectionView: View {
                 HStack(spacing: 0) {
                     Text("Thermal Pressure")
                         .font(.system(size: 10, weight: .medium))
-                        .foregroundColor(.secondary)
+                        .foregroundStyle(.secondary)
                     Spacer()
                     HStack(spacing: 4) {
                         Circle()
@@ -692,7 +692,7 @@ struct CPUSectionView: View {
                             .frame(width: 6, height: 6)
                         Text(systemMonitor.fanInfo.thermalPressure)
                             .font(.system(size: 11, weight: .semibold))
-                            .foregroundColor(thermalPressureColor(systemMonitor.fanInfo.thermalPressure))
+                            .foregroundStyle(thermalPressureColor(systemMonitor.fanInfo.thermalPressure))
                     }
                 }
                 .padding(.horizontal, 20)
@@ -722,7 +722,7 @@ struct CPUSectionView: View {
                             if systemMonitor.gpuTemperature > 0 {
                                 Text(formatTemp(systemMonitor.gpuTemperature))
                                     .font(.system(size: 9))
-                                    .foregroundColor(.secondary)
+                                    .foregroundStyle(.secondary)
                             }
                         }
                         Spacer()
@@ -736,7 +736,7 @@ struct CPUSectionView: View {
                         }
                         Text(String(format: "%.0f%%", gpu))
                             .font(.system(size: 16, weight: .bold, design: .rounded))
-                            .foregroundColor(gpuColor(gpu))
+                            .foregroundStyle(gpuColor(gpu))
                             .frame(minWidth: 44, alignment: .trailing)
                     }
 
@@ -768,10 +768,10 @@ struct CPUSectionView: View {
                 HStack {
                     Image(systemName: "list.bullet.rectangle.fill")
                         .font(.system(size: 11))
-                        .foregroundColor(.blue)
+                        .foregroundStyle(.blue)
                     Text("Top Processes")
                         .font(.system(size: 12, weight: .semibold))
-                        .foregroundColor(.primary)
+                        .foregroundStyle(.primary)
                     Spacer()
                 }
                 .padding(.horizontal, 20)
@@ -783,7 +783,7 @@ struct CPUSectionView: View {
                 if systemMonitor.topProcesses.isEmpty {
                     Text("Loading processes...")
                         .font(.system(size: 11))
-                        .foregroundColor(.secondary)
+                        .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 20)
                 } else {
@@ -911,7 +911,7 @@ struct ProcessRowView: View {
                     .frame(width: 24, height: 24)
                 Text("\(rank)")
                     .font(.system(size: 10, weight: .bold, design: .rounded))
-                    .foregroundColor(rankColor)
+                    .foregroundStyle(rankColor)
             }
             
             // Process info
@@ -919,7 +919,7 @@ struct ProcessRowView: View {
                 Text(process.name)
                     .font(.system(size: 11, weight: .medium))
                     .lineLimit(1)
-                    .foregroundColor(.primary)
+                    .foregroundStyle(.primary)
                 
                 HStack(spacing: 4) {
                     Image(systemName: "cpu")
@@ -927,7 +927,7 @@ struct ProcessRowView: View {
                     Text(String(format: "%.1f%%", process.cpuUsage))
                         .font(.system(size: 9, design: .monospaced))
                 }
-                .foregroundColor(.secondary)
+                .foregroundStyle(.secondary)
             }
             
             Spacer()
@@ -996,10 +996,10 @@ struct MemorySectionView: View {
                         VStack(spacing: 2) {
                             Text(String(format: "%.0f", memoryPercent))
                                 .font(.system(size: 28, weight: .bold, design: .rounded))
-                                .foregroundColor(memoryColor(memoryPercent))
+                                .foregroundStyle(memoryColor(memoryPercent))
                             Text("%")
                                 .font(.system(size: 12, weight: .medium))
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                         }
                     }
                     
@@ -1013,10 +1013,10 @@ struct MemorySectionView: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("Used")
                                     .font(.system(size: 9, weight: .medium))
-                                    .foregroundColor(.secondary)
+                                    .foregroundStyle(.secondary)
                                 Text(String(format: "%.2f GB", systemMonitor.memoryUsage.used))
                                     .font(.system(size: 14, weight: .semibold, design: .rounded))
-                                    .foregroundColor(.purple)
+                                    .foregroundStyle(.purple)
                             }
                         }
                         .padding(8)
@@ -1033,10 +1033,10 @@ struct MemorySectionView: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("Free")
                                     .font(.system(size: 9, weight: .medium))
-                                    .foregroundColor(.secondary)
+                                    .foregroundStyle(.secondary)
                                 Text(String(format: "%.2f GB", memoryFree))
                                     .font(.system(size: 14, weight: .semibold, design: .rounded))
-                                    .foregroundColor(.green)
+                                    .foregroundStyle(.green)
                             }
                         }
                         .padding(8)
@@ -1055,11 +1055,11 @@ struct MemorySectionView: View {
                     HStack {
                         Text("Memory Breakdown")
                             .font(.system(size: 11, weight: .semibold))
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(.secondary)
                         Spacer()
                         Text("Total: \(String(format: "%.2f GB", systemMonitor.memoryUsage.total))")
                             .font(.system(size: 9))
-                            .foregroundColor(.secondary.opacity(0.7))
+                            .foregroundStyle(.secondary.opacity(0.7))
                     }
                     
                     // Memory bar
@@ -1085,7 +1085,7 @@ struct MemorySectionView: View {
                                 if memoryPercent > 15 {
                                     Text(String(format: "%.1f%%", memoryPercent))
                                         .font(.system(size: 10, weight: .bold, design: .rounded))
-                                        .foregroundColor(.white)
+                                        .foregroundStyle(.white)
                                         .padding(.leading, 8)
                                 }
                                 Spacer()
@@ -1113,11 +1113,11 @@ struct MemorySectionView: View {
                 HStack {
                     Text("Memory Composition")
                         .font(.system(size: 11, weight: .semibold))
-                        .foregroundColor(.secondary)
+                        .foregroundStyle(.secondary)
                     Spacer()
                     Text(memoryPressureLabel)
                         .font(.system(size: 9, weight: .semibold))
-                        .foregroundColor(.white)
+                        .foregroundStyle(.white)
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)
                         .background(
@@ -1142,10 +1142,10 @@ struct MemorySectionView: View {
                     HStack(spacing: 4) {
                         Image(systemName: "square.grid.3x3.fill")
                             .font(.system(size: 9))
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(.secondary)
                         Text("\(systemMonitor.processCount) processes · \(systemMonitor.threadCount) threads")
                             .font(.system(size: 10, design: .monospaced))
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(.secondary)
                         Spacer()
                     }
                 }
@@ -1169,11 +1169,11 @@ struct MemorySectionView: View {
                     HStack {
                         Text("Usage History")
                             .font(.system(size: 11, weight: .semibold))
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(.secondary)
                         Spacer()
                         Text("Last \(systemMonitor.memoryHistory.count) samples")
                             .font(.system(size: 9))
-                            .foregroundColor(.secondary.opacity(0.7))
+                            .foregroundStyle(.secondary.opacity(0.7))
                     }
                     if !systemMonitor.memoryHistory.isEmpty {
                         MemorySparklineView(data: systemMonitor.memoryHistory)
@@ -1182,7 +1182,7 @@ struct MemorySectionView: View {
                         RoundedRectangle(cornerRadius: 6)
                             .fill(Color.purple.opacity(0.1))
                             .frame(height: 50)
-                            .overlay(Text("Loading...").font(.system(size: 10)).foregroundColor(.secondary))
+                            .overlay(Text("Loading...").font(.system(size: 10)).foregroundStyle(.secondary))
                     }
                 }
                 .padding(.horizontal, 20)
@@ -1202,10 +1202,10 @@ struct MemorySectionView: View {
                 HStack {
                     Image(systemName: "list.bullet.rectangle.fill")
                         .font(.system(size: 11))
-                        .foregroundColor(.purple)
+                        .foregroundStyle(.purple)
                     Text("Top Memory Processes")
                         .font(.system(size: 12, weight: .semibold))
-                        .foregroundColor(.primary)
+                        .foregroundStyle(.primary)
                     Spacer()
                 }
                 .padding(.horizontal, 20)
@@ -1217,7 +1217,7 @@ struct MemorySectionView: View {
                 if systemMonitor.topMemoryProcesses.isEmpty {
                     Text("Loading processes...")
                         .font(.system(size: 11))
-                        .foregroundColor(.secondary)
+                        .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 20)
                 } else {
@@ -1268,11 +1268,11 @@ struct MemorySectionView: View {
                 .frame(width: 6, height: 6)
             Text(label)
                 .font(.system(size: 10))
-                .foregroundColor(.secondary)
+                .foregroundStyle(.secondary)
             Spacer()
             Text(String(format: "%.2f GB", value))
                 .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                .foregroundColor(.primary)
+                .foregroundStyle(.primary)
         }
     }
 }
@@ -1326,7 +1326,7 @@ struct MemoryProcessRowView: View {
                     .frame(width: 24, height: 24)
                 Text("\(rank)")
                     .font(.system(size: 10, weight: .bold, design: .rounded))
-                    .foregroundColor(rankColor)
+                    .foregroundStyle(rankColor)
             }
             
             // Process info
@@ -1334,7 +1334,7 @@ struct MemoryProcessRowView: View {
                 Text(process.name)
                     .font(.system(size: 11, weight: .medium))
                     .lineLimit(1)
-                    .foregroundColor(.primary)
+                    .foregroundStyle(.primary)
                 
                 HStack(spacing: 4) {
                     Image(systemName: "memorychip")
@@ -1342,7 +1342,7 @@ struct MemoryProcessRowView: View {
                     Text(memoryText)
                         .font(.system(size: 9, design: .monospaced))
                 }
-                .foregroundColor(.secondary)
+                .foregroundStyle(.secondary)
             }
             
             Spacer()
@@ -1428,14 +1428,14 @@ struct NetworkSectionView: View {
                             HStack(spacing: 6) {
                                 Image(systemName: "wifi")
                                     .font(.system(size: 10))
-                                    .foregroundColor(.secondary)
+                                    .foregroundStyle(.secondary)
                                 Text("Local IP")
                                     .font(.system(size: 9, weight: .medium))
-                                    .foregroundColor(.secondary)
+                                    .foregroundStyle(.secondary)
                             }
                             Text(systemMonitor.localIPAddress)
                                 .font(.system(size: 13, weight: .semibold, design: .monospaced))
-                                .foregroundColor(.primary)
+                                .foregroundStyle(.primary)
                                 .textSelection(.enabled)
                             Divider()
                                 .padding(.vertical, 2)
@@ -1445,25 +1445,25 @@ struct NetworkSectionView: View {
                         HStack(spacing: 6) {
                             Image(systemName: "network")
                                 .font(.system(size: 10))
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                             Text("External IP")
                                 .font(.system(size: 9, weight: .medium))
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                         }
                         
                         if externalIPManager.isLoading {
                             Text("Loading...")
                                 .font(.system(size: 13, weight: .semibold, design: .monospaced))
-                                .foregroundColor(.primary)
+                                .foregroundStyle(.primary)
                         } else if !externalIPManager.externalIP.isEmpty {
                             Text(externalIPManager.externalIP)
                                 .font(.system(size: 13, weight: .semibold, design: .monospaced))
-                                .foregroundColor(.primary)
+                                .foregroundStyle(.primary)
                                 .textSelection(.enabled)
                         } else {
                             Text("Not Available")
                                 .font(.system(size: 13, weight: .semibold))
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                         }
                         
                         // ISP Name
@@ -1471,10 +1471,10 @@ struct NetworkSectionView: View {
                             HStack(spacing: 6) {
                                 Image(systemName: "building.2")
                                     .font(.system(size: 10))
-                                    .foregroundColor(.secondary)
+                                    .foregroundStyle(.secondary)
                                 Text(cleanISPName(externalIPManager.ispName))
                                     .font(.system(size: 11, weight: .medium))
-                                    .foregroundColor(.blue)
+                                    .foregroundStyle(.blue)
                                     .lineLimit(1)
                             }
                         }
@@ -1488,7 +1488,7 @@ struct NetworkSectionView: View {
                     }) {
                         Image(systemName: "arrow.clockwise")
                             .font(.system(size: 14))
-                            .foregroundColor(externalIPManager.isLoading ? .secondary : .blue)
+                            .foregroundStyle(externalIPManager.isLoading ? Color.secondary : Color.blue)
                     }
                     .buttonStyle(.plain)
                     .disabled(externalIPManager.isLoading)
@@ -1524,30 +1524,30 @@ struct NetworkSectionView: View {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(wifiManager.wifiInfo.networkName)
                                 .font(.system(size: 13, weight: .semibold))
-                                .foregroundColor(.primary)
+                                .foregroundStyle(.primary)
                                 .lineLimit(1)
 
                             HStack(spacing: 8) {
                                 Text(String(format: "%.0f%%", wifiManager.wifiInfo.linkQuality * 100))
                                     .font(.system(size: 10, weight: .medium, design: .monospaced))
-                                    .foregroundColor(.green)
+                                    .foregroundStyle(.green)
 
                                 if wifiManager.wifiInfo.channel > 0 {
                                     Text("Ch \(wifiManager.wifiInfo.channel)")
                                         .font(.system(size: 10))
-                                        .foregroundColor(.secondary)
+                                        .foregroundStyle(.secondary)
                                 }
 
                                 if !wifiManager.wifiInfo.band.isEmpty {
                                     Text(wifiManager.wifiInfo.band)
                                         .font(.system(size: 10))
-                                        .foregroundColor(.secondary)
+                                        .foregroundStyle(.secondary)
                                 }
 
                                 if wifiManager.wifiInfo.linkSpeedMbps > 0 {
                                     Text(wifiManager.formattedLinkSpeed())
                                         .font(.system(size: 10, design: .monospaced))
-                                        .foregroundColor(.secondary)
+                                        .foregroundStyle(.secondary)
                                 }
                             }
 
@@ -1556,13 +1556,13 @@ struct NetworkSectionView: View {
                                     if !wifiManager.wifiInfo.wifiStandard.isEmpty {
                                         Text(wifiManager.wifiInfo.wifiStandard)
                                             .font(.system(size: 10, weight: .medium))
-                                            .foregroundColor(.blue)
+                                            .foregroundStyle(.blue)
                                     }
 
                                     if !wifiManager.wifiInfo.channelWidth.isEmpty {
                                         Text(wifiManager.wifiInfo.channelWidth)
                                             .font(.system(size: 10))
-                                            .foregroundColor(.secondary)
+                                            .foregroundStyle(.secondary)
                                     }
                                 }
                             }
@@ -1575,7 +1575,7 @@ struct NetworkSectionView: View {
                             signalStrengthBars(quality: wifiManager.wifiInfo.linkQuality)
                             Text("\(wifiManager.wifiInfo.signalStrength) dBm")
                                 .font(.system(size: 8, design: .monospaced))
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                         }
                     }
                     .padding(14)
@@ -1618,12 +1618,12 @@ struct NetworkSectionView: View {
                         VStack(spacing: 2) {
                             Text(formatSpeed(totalMbps))
                                 .font(.system(size: 24, weight: .bold, design: .rounded))
-                                .foregroundColor(.green)
+                                .foregroundStyle(.green)
                                 .minimumScaleFactor(0.7)
                                 .lineLimit(1)
                             Text(speedUnit)
                                 .font(.system(size: 10, weight: .medium))
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                         }
                         .padding(.horizontal, 8)
                     }
@@ -1638,10 +1638,10 @@ struct NetworkSectionView: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("Download")
                                     .font(.system(size: 9, weight: .medium))
-                                    .foregroundColor(.secondary)
+                                    .foregroundStyle(.secondary)
                                 Text(formatSpeedWithUnit(downloadMbps))
                                     .font(.system(size: 13, weight: .semibold, design: .rounded))
-                                    .foregroundColor(.blue)
+                                    .foregroundStyle(.blue)
                                     .minimumScaleFactor(0.8)
                             }
                         }
@@ -1659,10 +1659,10 @@ struct NetworkSectionView: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("Upload")
                                     .font(.system(size: 9, weight: .medium))
-                                    .foregroundColor(.secondary)
+                                    .foregroundStyle(.secondary)
                                 Text(formatSpeedWithUnit(uploadMbps))
                                     .font(.system(size: 13, weight: .semibold, design: .rounded))
-                                    .foregroundColor(.orange)
+                                    .foregroundStyle(.orange)
                                     .minimumScaleFactor(0.8)
                             }
                         }
@@ -1682,11 +1682,11 @@ struct NetworkSectionView: View {
                     HStack {
                         Text("Network Activity")
                             .font(.system(size: 11, weight: .semibold))
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(.secondary)
                         Spacer()
                         Text("Last \(systemMonitor.downloadHistory.count) samples")
                             .font(.system(size: 9))
-                            .foregroundColor(.secondary.opacity(0.7))
+                            .foregroundStyle(.secondary.opacity(0.7))
                     }
                     
                     // Download history
@@ -1697,7 +1697,7 @@ struct NetworkSectionView: View {
                                 .frame(width: 6, height: 6)
                             Text("Download")
                                 .font(.system(size: 9, weight: .medium))
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                         }
                         
                         if !systemMonitor.downloadHistory.isEmpty {
@@ -1718,7 +1718,7 @@ struct NetworkSectionView: View {
                                 .frame(width: 6, height: 6)
                             Text("Upload")
                                 .font(.system(size: 9, weight: .medium))
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                         }
                         
                         if !systemMonitor.uploadHistory.isEmpty {
@@ -1755,10 +1755,10 @@ struct NetworkSectionView: View {
                             .foregroundStyle(Color.blue.gradient)
                         Text("Downloaded")
                             .font(.system(size: 9))
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(.secondary)
                         Text(formatSessionBytes(systemMonitor.sessionBytesDownloaded))
                             .font(.system(size: 12, weight: .semibold, design: .monospaced))
-                            .foregroundColor(.blue)
+                            .foregroundStyle(.blue)
                     }
                     Spacer()
                     Divider().frame(height: 36)
@@ -1769,10 +1769,10 @@ struct NetworkSectionView: View {
                             .foregroundStyle(Color.orange.gradient)
                         Text("Uploaded")
                             .font(.system(size: 9))
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(.secondary)
                         Text(formatSessionBytes(systemMonitor.sessionBytesUploaded))
                             .font(.system(size: 12, weight: .semibold, design: .monospaced))
-                            .foregroundColor(.orange)
+                            .foregroundStyle(.orange)
                     }
                     Spacer()
                 }
@@ -1794,10 +1794,10 @@ struct NetworkSectionView: View {
                 HStack {
                     Image(systemName: "list.bullet.rectangle.fill")
                         .font(.system(size: 11))
-                        .foregroundColor(.green)
+                        .foregroundStyle(.green)
                     Text("Top Network Processes")
                         .font(.system(size: 12, weight: .semibold))
-                        .foregroundColor(.primary)
+                        .foregroundStyle(.primary)
                     Spacer()
                 }
                 .padding(.horizontal, 20)
@@ -1809,7 +1809,7 @@ struct NetworkSectionView: View {
                 if systemMonitor.topNetworkProcesses.isEmpty {
                     Text("Loading processes...")
                         .font(.system(size: 11))
-                        .foregroundColor(.secondary)
+                        .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 20)
                 } else {
@@ -1932,10 +1932,10 @@ struct DiskSectionView: View {
                         VStack(spacing: 2) {
                             Text(String(format: "%.0f", diskPercent))
                                 .font(.system(size: 28, weight: .bold, design: .rounded))
-                                .foregroundColor(diskColor(diskPercent))
+                                .foregroundStyle(diskColor(diskPercent))
                             Text("%")
                                 .font(.system(size: 12, weight: .medium))
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                         }
                     }
                     
@@ -1948,10 +1948,10 @@ struct DiskSectionView: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("Used")
                                     .font(.system(size: 9, weight: .medium))
-                                    .foregroundColor(.secondary)
+                                    .foregroundStyle(.secondary)
                                 Text(formatGB(usedDisk))
                                     .font(.system(size: 14, weight: .semibold, design: .rounded))
-                                    .foregroundColor(.mint)
+                                    .foregroundStyle(.mint)
                                     .minimumScaleFactor(0.8)
                                     .lineLimit(1)
                             }
@@ -1969,10 +1969,10 @@ struct DiskSectionView: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("Free")
                                     .font(.system(size: 9, weight: .medium))
-                                    .foregroundColor(.secondary)
+                                    .foregroundStyle(.secondary)
                                 Text(formatGB(purelyFree))
                                     .font(.system(size: 14, weight: .semibold, design: .rounded))
-                                    .foregroundColor(.green)
+                                    .foregroundStyle(.green)
                                     .minimumScaleFactor(0.8)
                                     .lineLimit(1)
                             }
@@ -1993,11 +1993,11 @@ struct DiskSectionView: View {
                     HStack {
                         Text("Storage Breakdown")
                             .font(.system(size: 11, weight: .semibold))
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(.secondary)
                         Spacer()
                         Text("Total: \(formatGB(systemMonitor.diskUsage.total))")
                             .font(.system(size: 9))
-                            .foregroundColor(.secondary.opacity(0.7))
+                            .foregroundStyle(.secondary.opacity(0.7))
                     }
                     
                     GeometryReader { geometry in
@@ -2019,7 +2019,7 @@ struct DiskSectionView: View {
                                 if diskPercent > 15 {
                                     Text(String(format: "%.1f%%", diskPercent))
                                         .font(.system(size: 10, weight: .bold, design: .rounded))
-                                        .foregroundColor(.white)
+                                        .foregroundStyle(.white)
                                         .padding(.leading, 8)
                                 }
                                 Spacer()
@@ -2034,21 +2034,21 @@ struct DiskSectionView: View {
                             Circle().fill(Color.mint).frame(width: 6, height: 6)
                             Text("Used \(formatGB(usedDisk))")
                                 .font(.system(size: 9))
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                         }
                         if systemMonitor.diskUsage.purgeable > 1 {
                             HStack(spacing: 4) {
                                 Circle().fill(Color.yellow.opacity(0.8)).frame(width: 6, height: 6)
                                 Text("Purgeable \(formatGB(systemMonitor.diskUsage.purgeable))")
                                     .font(.system(size: 9))
-                                    .foregroundColor(.secondary)
+                                    .foregroundStyle(.secondary)
                             }
                         }
                         HStack(spacing: 4) {
                             Circle().fill(Color.gray.opacity(0.3)).frame(width: 6, height: 6)
                             Text("Free \(formatGB(purelyFree))")
                                 .font(.system(size: 9))
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                         }
                     }
                 }
@@ -2072,26 +2072,26 @@ struct DiskSectionView: View {
                     Spacer()
                     HStack(spacing: 5) {
                         Image(systemName: "arrow.down.circle.fill")
-                            .foregroundColor(.mint)
+                            .foregroundStyle(.mint)
                             .font(.system(size: 11))
                         VStack(alignment: .leading, spacing: 1) {
-                            Text("Read").font(.system(size: 9)).foregroundColor(.secondary)
+                            Text("Read").font(.system(size: 9)).foregroundStyle(.secondary)
                             Text(String(format: "%.1f MB/s", systemMonitor.diskReadRate))
                                 .font(.system(size: 12, weight: .semibold, design: .rounded))
-                                .foregroundColor(.mint)
+                                .foregroundStyle(.mint)
                         }
                     }
                     .padding(8)
                     .background(RoundedRectangle(cornerRadius: 8).fill(Color(NSColor.controlBackgroundColor).opacity(0.5)))
                     HStack(spacing: 5) {
                         Image(systemName: "arrow.up.circle.fill")
-                            .foregroundColor(.orange)
+                            .foregroundStyle(.orange)
                             .font(.system(size: 11))
                         VStack(alignment: .leading, spacing: 1) {
-                            Text("Write").font(.system(size: 9)).foregroundColor(.secondary)
+                            Text("Write").font(.system(size: 9)).foregroundStyle(.secondary)
                             Text(String(format: "%.1f MB/s", systemMonitor.diskWriteRate))
                                 .font(.system(size: 12, weight: .semibold, design: .rounded))
-                                .foregroundColor(.orange)
+                                .foregroundStyle(.orange)
                         }
                     }
                     .padding(8)
@@ -2107,12 +2107,12 @@ struct DiskSectionView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("I/O History")
                         .font(.system(size: 11, weight: .semibold))
-                        .foregroundColor(.secondary)
+                        .foregroundStyle(.secondary)
 
                     VStack(alignment: .leading, spacing: 4) {
                         HStack(spacing: 4) {
                             Circle().fill(Color.mint).frame(width: 6, height: 6)
-                            Text("Read").font(.system(size: 9, weight: .medium)).foregroundColor(.secondary)
+                            Text("Read").font(.system(size: 9, weight: .medium)).foregroundStyle(.secondary)
                         }
                         GenericSparklineView(data: systemMonitor.diskReadHistory, color: .mint)
                             .frame(height: 30)
@@ -2121,7 +2121,7 @@ struct DiskSectionView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         HStack(spacing: 4) {
                             Circle().fill(Color.orange).frame(width: 6, height: 6)
-                            Text("Write").font(.system(size: 9, weight: .medium)).foregroundColor(.secondary)
+                            Text("Write").font(.system(size: 9, weight: .medium)).foregroundStyle(.secondary)
                         }
                         GenericSparklineView(data: systemMonitor.diskWriteHistory, color: .orange)
                             .frame(height: 30)
@@ -2146,10 +2146,10 @@ struct DiskSectionView: View {
                 HStack {
                     Image(systemName: "list.bullet.rectangle.fill")
                         .font(.system(size: 11))
-                        .foregroundColor(.mint)
+                        .foregroundStyle(.mint)
                     Text("Top Disk Processes")
                         .font(.system(size: 12, weight: .semibold))
-                        .foregroundColor(.primary)
+                        .foregroundStyle(.primary)
                     Spacer()
                 }
                 .padding(.horizontal, 20)
@@ -2161,7 +2161,7 @@ struct DiskSectionView: View {
                 if systemMonitor.topDiskProcesses.isEmpty {
                     Text("No significant disk activity")
                         .font(.system(size: 11))
-                        .foregroundColor(.secondary)
+                        .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 20)
                 } else {
@@ -2201,15 +2201,15 @@ struct DiskSectionView: View {
                         if systemMonitor.timeMachineInfo.isBackingUp {
                             Text("Backing up…")
                                 .font(.system(size: 11))
-                                .foregroundColor(.blue)
+                                .foregroundStyle(.blue)
                         } else if let date = systemMonitor.timeMachineInfo.lastBackupDate {
                             Text("Last backup: \(relativeBackupString(date))")
                                 .font(.system(size: 11))
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                         } else {
                             Text("No backups yet")
                                 .font(.system(size: 11))
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                         }
                     }
 
@@ -2235,7 +2235,7 @@ struct DiskSectionView: View {
                     HStack {
                         Image(systemName: "externaldrive.fill")
                             .font(.system(size: 11))
-                            .foregroundColor(.purple)
+                            .foregroundStyle(.purple)
                         Text("External Drives")
                             .font(.system(size: 12, weight: .semibold))
                         Spacer()
@@ -2247,14 +2247,14 @@ struct DiskSectionView: View {
                                 Image(systemName: volume.isRemovable || volume.isEjectable
                                       ? "externaldrive.fill" : "internaldrive.fill")
                                     .font(.system(size: 10))
-                                    .foregroundColor(.secondary)
+                                    .foregroundStyle(.secondary)
                                 Text(volume.name)
                                     .font(.system(size: 11, weight: .medium))
                                     .lineLimit(1)
                                 Spacer()
                                 Text("\(formatVolumeBytes(volume.freeBytes)) free")
                                     .font(.system(size: 9))
-                                    .foregroundColor(.secondary)
+                                    .foregroundStyle(.secondary)
                             }
                             ZStack(alignment: .leading) {
                                 RoundedRectangle(cornerRadius: 3)
@@ -2290,7 +2290,7 @@ struct DiskSectionView: View {
                     HStack {
                         Image(systemName: "waveform.path.ecg")
                             .font(.system(size: 11))
-                            .foregroundColor(.mint)
+                            .foregroundStyle(.mint)
                         Text("SSD Health")
                             .font(.system(size: 12, weight: .semibold))
                         Spacer()
@@ -2310,18 +2310,18 @@ struct DiskSectionView: View {
                                         .frame(width: 6, height: 6)
                                     Text(drive.hasCriticalWarning ? "Warning" : "Healthy")
                                         .font(.system(size: 9, weight: .medium))
-                                        .foregroundColor(drive.hasCriticalWarning ? .red : .green)
+                                        .foregroundStyle(drive.hasCriticalWarning ? .red : .green)
                                 }
                             }
 
                             HStack {
                                 Text("Life Remaining")
                                     .font(.system(size: 9))
-                                    .foregroundColor(.secondary)
+                                    .foregroundStyle(.secondary)
                                 Spacer()
                                 Text("\(drive.lifeRemainingPercent)%")
                                     .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                                    .foregroundColor(ssdLifeColor(drive.lifeRemainingPercent))
+                                    .foregroundStyle(ssdLifeColor(drive.lifeRemainingPercent))
                             }
                             ZStack(alignment: .leading) {
                                 RoundedRectangle(cornerRadius: 3)
@@ -2337,7 +2337,7 @@ struct DiskSectionView: View {
 
                             Text(ssdSummaryLine(drive))
                                 .font(.system(size: 9))
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                         }
                     }
                 }
@@ -2445,7 +2445,7 @@ struct DiskProcessRowView: View {
                     .frame(width: 24, height: 24)
                 Text("\(rank)")
                     .font(.system(size: 10, weight: .bold, design: .rounded))
-                    .foregroundColor(rankColor)
+                    .foregroundStyle(rankColor)
             }
             
             // Process info
@@ -2453,7 +2453,7 @@ struct DiskProcessRowView: View {
                 Text(process.name)
                     .font(.system(size: 11, weight: .medium))
                     .lineLimit(1)
-                    .foregroundColor(.primary)
+                    .foregroundStyle(.primary)
                 
                 HStack(spacing: 6) {
                     HStack(spacing: 2) {
@@ -2462,7 +2462,7 @@ struct DiskProcessRowView: View {
                         Text(formatRate(process.bytesRead))
                             .font(.system(size: 8, design: .monospaced))
                     }
-                    .foregroundColor(.blue)
+                    .foregroundStyle(.blue)
                     
                     HStack(spacing: 2) {
                         Image(systemName: "arrow.up")
@@ -2470,7 +2470,7 @@ struct DiskProcessRowView: View {
                         Text(formatRate(process.bytesWritten))
                             .font(.system(size: 8, design: .monospaced))
                     }
-                    .foregroundColor(.orange)
+                    .foregroundStyle(.orange)
                 }
             }
             
@@ -2547,7 +2547,7 @@ struct NetworkProcessRowView: View {
                     .frame(width: 24, height: 24)
                 Text("\(rank)")
                     .font(.system(size: 10, weight: .bold, design: .rounded))
-                    .foregroundColor(rankColor)
+                    .foregroundStyle(rankColor)
             }
             
             // Process info
@@ -2555,7 +2555,7 @@ struct NetworkProcessRowView: View {
                 Text(process.name)
                     .font(.system(size: 11, weight: .medium))
                     .lineLimit(1)
-                    .foregroundColor(.primary)
+                    .foregroundStyle(.primary)
                 
                 HStack(spacing: 6) {
                     HStack(spacing: 2) {
@@ -2564,7 +2564,7 @@ struct NetworkProcessRowView: View {
                         Text(formatSpeed(downloadMbps))
                             .font(.system(size: 8, design: .monospaced))
                     }
-                    .foregroundColor(.blue)
+                    .foregroundStyle(.blue)
                     
                     HStack(spacing: 2) {
                         Image(systemName: "arrow.up")
@@ -2572,7 +2572,7 @@ struct NetworkProcessRowView: View {
                         Text(formatSpeed(uploadMbps))
                             .font(.system(size: 8, design: .monospaced))
                     }
-                    .foregroundColor(.orange)
+                    .foregroundStyle(.orange)
                 }
             }
             
@@ -2814,7 +2814,7 @@ struct CoreUsageGridView: View {
                         VStack(spacing: 2) {
                             Text(String(format: "%.0f", coreUsages[i]))
                                 .font(.system(size: 7, weight: .medium, design: .monospaced))
-                                .foregroundColor(coreColor(i))
+                                .foregroundStyle(coreColor(i))
                                 .lineLimit(1)
                             ZStack(alignment: .bottom) {
                                 RoundedRectangle(cornerRadius: 2)
@@ -3044,12 +3044,12 @@ struct PowerSectionView: View {
                                  ? String(format: "%.0f", watts)
                                  : String(format: "%.1f", watts))
                                 .font(.system(size: 24, weight: .bold, design: .rounded))
-                                .foregroundColor(powerColor(watts))
+                                .foregroundStyle(powerColor(watts))
                                 .minimumScaleFactor(0.7)
                                 .lineLimit(1)
                             Text("W")
                                 .font(.system(size: 11, weight: .medium))
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                         }
                     }
 
@@ -3093,20 +3093,20 @@ struct PowerSectionView: View {
                     HStack(spacing: 6) {
                         Image(systemName: "fan.fill")
                             .font(.system(size: 11))
-                            .foregroundColor(.blue)
+                            .foregroundStyle(.blue)
                         VStack(alignment: .trailing, spacing: 1) {
                             Text("Fan")
                                 .font(.system(size: 9))
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                             let rpm = systemMonitor.fanInfo.speeds.first.map { Double($0) }
                                         ?? systemMonitor.fanInfo.rpm
                             Text(String(format: "%.0f RPM", rpm))
                                 .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                                .foregroundColor(.blue)
+                                .foregroundStyle(.blue)
                             if let target = systemMonitor.fanInfo.targetSpeeds.first {
                                 Text(String(format: "→ %d tgt", target))
                                     .font(.system(size: 9, design: .monospaced))
-                                    .foregroundColor(.secondary)
+                                    .foregroundStyle(.secondary)
                             }
                         }
                     }
@@ -3122,11 +3122,11 @@ struct PowerSectionView: View {
                             .foregroundStyle(Color.green.gradient)
                         Text("Wall Power")
                             .font(.system(size: 9))
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(.secondary)
                         Spacer()
                         Text(String(format: "%.0f W", systemMonitor.dcInPower))
                             .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                            .foregroundColor(.green)
+                            .foregroundStyle(.green)
                     }
                     .padding(.horizontal, 20)
                     .padding(.bottom, 16)
@@ -3146,11 +3146,11 @@ struct PowerSectionView: View {
                 HStack {
                     Text("Power History")
                         .font(.system(size: 11, weight: .semibold))
-                        .foregroundColor(.secondary)
+                        .foregroundStyle(.secondary)
                     Spacer()
                     Text("Last \(systemMonitor.powerHistory.count) samples")
                         .font(.system(size: 9))
-                        .foregroundColor(.secondary.opacity(0.7))
+                        .foregroundStyle(.secondary.opacity(0.7))
                 }
                 if !systemMonitor.powerHistory.isEmpty {
                     PowerSparklineView(data: systemMonitor.powerHistory,
@@ -3160,7 +3160,7 @@ struct PowerSectionView: View {
                     RoundedRectangle(cornerRadius: 6)
                         .fill(Color.yellow.opacity(0.1))
                         .frame(height: 50)
-                        .overlay(Text("Loading...").font(.system(size: 10)).foregroundColor(.secondary))
+                        .overlay(Text("Loading...").font(.system(size: 10)).foregroundStyle(.secondary))
                 }
             }
             .padding(.horizontal, 20)
@@ -3186,7 +3186,7 @@ struct PowerSectionView: View {
                         Image(systemName: batteryIcon(battery.chargeLevel,
                                                        charging: battery.isCharging))
                             .font(.system(size: 14))
-                            .foregroundColor(batteryColor(battery.chargeLevel))
+                            .foregroundStyle(batteryColor(battery.chargeLevel))
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Battery")
                                 .font(.system(size: 11, weight: .semibold))
@@ -3194,12 +3194,12 @@ struct PowerSectionView: View {
                                  ? "Charging"
                                  : (battery.isPluggedIn ? "Plugged In" : "On Battery"))
                                 .font(.system(size: 9))
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                         }
                         Spacer()
                         Text(String(format: "%.0f%%", battery.chargeLevel))
                             .font(.system(size: 22, weight: .bold, design: .rounded))
-                            .foregroundColor(batteryColor(battery.chargeLevel))
+                            .foregroundStyle(batteryColor(battery.chargeLevel))
                     }
                     .padding(.horizontal, 20)
                     .padding(.vertical, 12)
@@ -3213,13 +3213,13 @@ struct PowerSectionView: View {
                         HStack {
                             Text(battery.isCharging ? "Time to Full" : "Time Remaining")
                                 .font(.system(size: 10))
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                             Spacer()
                             Text(battery.timeRemaining < 0
                                  ? "Calculating…"
                                  : formatMinutes(battery.timeRemaining))
                                 .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                         }
                         .padding(.horizontal, 20)
                         .padding(.bottom, hasExtraStats ? 8 : 14)
@@ -3278,13 +3278,13 @@ struct PowerSectionView: View {
                             : adapter.model
                         Text(label)
                             .font(.system(size: 9))
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(.secondary)
                             .lineLimit(1)
                     }
                     Spacer()
                     Text("\(adapter.wattage)W")
                         .font(.system(size: 20, weight: .bold, design: .rounded))
-                        .foregroundColor(.green)
+                        .foregroundStyle(.green)
                 }
                 .padding(.horizontal, 20)
                 .padding(.vertical, 14)
@@ -3304,14 +3304,14 @@ struct PowerSectionView: View {
                     HStack {
                         Image(systemName: "bolt.circle.fill")
                             .font(.system(size: 11))
-                            .foregroundColor(.yellow)
+                            .foregroundStyle(.yellow)
                         Text("Energy Impact")
                             .font(.system(size: 12, weight: .semibold))
                         Spacer()
                         if !extras.energySupported {
                             Text("by CPU time")
                                 .font(.system(size: 8))
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                         }
                     }
 
@@ -3331,7 +3331,7 @@ struct PowerSectionView: View {
                                  ? String(format: "%.1f%%", process.milliwatts)
                                  : formatEnergy(process.milliwatts))
                                 .font(.system(size: 10, weight: .medium, design: .monospaced))
-                                .foregroundColor(.orange)
+                                .foregroundStyle(.orange)
                         }
                     }
                 }
@@ -3353,7 +3353,7 @@ struct PowerSectionView: View {
                     HStack {
                         Image(systemName: "dot.radiowaves.left.and.right")
                             .font(.system(size: 11))
-                            .foregroundColor(.blue)
+                            .foregroundStyle(.blue)
                         Text("Peripherals")
                             .font(.system(size: 12, weight: .semibold))
                         Spacer()
@@ -3363,7 +3363,7 @@ struct PowerSectionView: View {
                         HStack(spacing: 8) {
                             Image(systemName: device.iconName)
                                 .font(.system(size: 11))
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                                 .frame(width: 16)
                             Text(device.name)
                                 .font(.system(size: 11))
@@ -3380,7 +3380,7 @@ struct PowerSectionView: View {
                             }
                             Text("\(device.batteryPercent)%")
                                 .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                                .foregroundColor(peripheralBatteryColor(device.batteryPercent))
+                                .foregroundStyle(peripheralBatteryColor(device.batteryPercent))
                                 .frame(minWidth: 32, alignment: .trailing)
                         }
                     }
@@ -3428,14 +3428,14 @@ struct PowerSectionView: View {
         HStack(spacing: 5) {
             Image(systemName: icon)
                 .font(.system(size: 10))
-                .foregroundColor(tempColor(temp))
+                .foregroundStyle(tempColor(temp))
             VStack(alignment: .leading, spacing: 1) {
                 Text(label)
                     .font(.system(size: 8))
-                    .foregroundColor(.secondary)
+                    .foregroundStyle(.secondary)
                 Text(formatTemp(temp))
                     .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                    .foregroundColor(tempColor(temp))
+                    .foregroundStyle(tempColor(temp))
             }
         }
     }
@@ -3449,10 +3449,10 @@ struct PowerSectionView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(label)
                     .font(.system(size: 9, weight: .medium))
-                    .foregroundColor(.secondary)
+                    .foregroundStyle(.secondary)
                 Text(String(format: "%.0f W", value))
                     .font(.system(size: 13, weight: .semibold, design: .rounded))
-                    .foregroundColor(color)
+                    .foregroundStyle(color)
             }
         }
         .padding(8)
@@ -3510,10 +3510,10 @@ struct PowerSectionView: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(label)
                     .font(.system(size: 9, weight: .medium))
-                    .foregroundColor(.secondary)
+                    .foregroundStyle(.secondary)
                 Text(value)
                     .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                    .foregroundColor(.primary)
+                    .foregroundStyle(.primary)
             }
             Spacer(minLength: 0)
         }
@@ -3566,7 +3566,7 @@ struct OverviewSectionView: View {
                         .lineLimit(1)
                     Text(systemMonitor.systemInfo.chipInfo.isEmpty ? "Loading..." : systemMonitor.systemInfo.chipInfo)
                         .font(.system(size: 10))
-                        .foregroundColor(.secondary)
+                        .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
 
@@ -3575,14 +3575,14 @@ struct OverviewSectionView: View {
                 VStack(alignment: .trailing, spacing: 3) {
                     Text(systemMonitor.systemInfo.macOSVersion)
                         .font(.system(size: 10, weight: .medium))
-                        .foregroundColor(.secondary)
+                        .foregroundStyle(.secondary)
                     HStack(spacing: 3) {
                         Image(systemName: "clock")
                             .font(.system(size: 9))
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(.secondary)
                         Text(formatUptime(systemMonitor.systemInfo.uptime))
                             .font(.system(size: 10, design: .monospaced))
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(.secondary)
                     }
                 }
             }
@@ -3640,15 +3640,15 @@ struct OverviewSectionView: View {
                         if systemMonitor.timeMachineInfo.isBackingUp {
                             Text("Backing up…")
                                 .font(.system(size: 10))
-                                .foregroundColor(.blue)
+                                .foregroundStyle(.blue)
                         } else if let date = systemMonitor.timeMachineInfo.lastBackupDate {
                             Text("Last backup: \(relativeString(date))")
                                 .font(.system(size: 10))
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                         } else {
                             Text("No backups yet")
                                 .font(.system(size: 10))
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                         }
                     }
                     Spacer()
@@ -3666,12 +3666,12 @@ struct OverviewSectionView: View {
                     HStack {
                         Text("Top Processes")
                             .font(.system(size: 11, weight: .semibold))
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(.secondary)
                         Spacer()
                         if systemMonitor.processCount > 0 {
                             Text("\(systemMonitor.processCount) total")
                                 .font(.system(size: 9))
-                                .foregroundColor(.secondary.opacity(0.7))
+                                .foregroundStyle(.secondary.opacity(0.7))
                         }
                     }
                     ForEach(Array(systemMonitor.topProcesses.prefix(3).enumerated()), id: \.element.id) { index, process in
@@ -3690,7 +3690,7 @@ struct OverviewSectionView: View {
                 HStack {
                     Image(systemName: "info.circle.fill")
                         .font(.system(size: 11))
-                        .foregroundColor(.secondary)
+                        .foregroundStyle(.secondary)
                     Text("System")
                         .font(.system(size: 12, weight: .semibold))
                     Spacer()
@@ -3699,7 +3699,7 @@ struct OverviewSectionView: View {
                 HStack {
                     Text("Hostname")
                         .font(.system(size: 10))
-                        .foregroundColor(.secondary)
+                        .foregroundStyle(.secondary)
                     Spacer()
                     Text(systemDetails.hostname.isEmpty ? "Loading..." : systemDetails.hostname)
                         .font(.system(size: 10, weight: .medium))
@@ -3717,14 +3717,14 @@ struct OverviewSectionView: View {
                         HStack {
                             Image(systemName: display.isBuiltIn ? "laptopcomputer" : "display")
                                 .font(.system(size: 9))
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                             Text(display.name)
                                 .font(.system(size: 10))
                                 .lineLimit(1)
                             Spacer()
                             Text("\(display.widthPx)×\(display.heightPx) @ \(Int(display.refreshRateHz.rounded()))Hz")
                                 .font(.system(size: 9, design: .monospaced))
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                         }
                     }
                 }
@@ -3749,12 +3749,12 @@ struct OverviewSectionView: View {
                 .foregroundStyle(color.gradient)
             Text(value)
                 .font(.system(size: 13, weight: .bold, design: .monospaced))
-                .foregroundColor(color)
+                .foregroundStyle(color)
                 .minimumScaleFactor(0.8)
                 .lineLimit(1)
             Text(label)
                 .font(.system(size: 9))
-                .foregroundColor(.secondary)
+                .foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 10)
@@ -3822,18 +3822,18 @@ struct BatterySectionView: View {
                 HStack {
                     Image(systemName: batteryIcon(battery.chargeLevel, charging: battery.isCharging))
                         .font(.system(size: 14))
-                        .foregroundColor(batteryColor(battery.chargeLevel))
+                        .foregroundStyle(batteryColor(battery.chargeLevel))
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Battery")
                             .font(.system(size: 11, weight: .semibold))
                         Text(battery.isCharging ? "Charging" : (battery.isPluggedIn ? "Plugged In" : "On Battery"))
                             .font(.system(size: 9))
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(.secondary)
                     }
                     Spacer()
                     Text(String(format: "%.0f%%", battery.chargeLevel))
                         .font(.system(size: 28, weight: .bold, design: .rounded))
-                        .foregroundColor(batteryColor(battery.chargeLevel))
+                        .foregroundStyle(batteryColor(battery.chargeLevel))
                 }
                 .padding(.horizontal, 20)
                 .padding(.vertical, 14)
@@ -3847,11 +3847,11 @@ struct BatterySectionView: View {
                     HStack {
                         Text(battery.isCharging ? "Time to Full" : "Time Remaining")
                             .font(.system(size: 10))
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(.secondary)
                         Spacer()
                         Text(battery.timeRemaining < 0 ? "Calculating…" : formatMinutes(battery.timeRemaining))
                             .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(.secondary)
                     }
                     .padding(.horizontal, 20)
                     .padding(.bottom, 12)
@@ -3909,13 +3909,13 @@ struct BatterySectionView: View {
                             : adapter.model
                         Text(label)
                             .font(.system(size: 9))
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(.secondary)
                             .lineLimit(1)
                     }
                     Spacer()
                     Text("\(adapter.wattage)W")
                         .font(.system(size: 20, weight: .bold, design: .rounded))
-                        .foregroundColor(.green)
+                        .foregroundStyle(.green)
                 }
                 .padding(.horizontal, 20)
                 .padding(.vertical, 14)
@@ -3937,10 +3937,10 @@ struct BatterySectionView: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(label)
                     .font(.system(size: 9, weight: .medium))
-                    .foregroundColor(.secondary)
+                    .foregroundStyle(.secondary)
                 Text(value)
                     .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                    .foregroundColor(.primary)
+                    .foregroundStyle(.primary)
             }
             Spacer(minLength: 0)
         }
