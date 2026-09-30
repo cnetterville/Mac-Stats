@@ -410,6 +410,7 @@ class SystemMonitor {
     @ObservationIgnored private var isFetchingPowerConsumption: Bool = false
     @ObservationIgnored private var previousProcessCPUTimes: [pid_t: (user: UInt64, system: UInt64, time: Date)] = [:]
     @ObservationIgnored private let processCPUTimesLock = NSLock()
+    @ObservationIgnored private let diskIOLock = NSLock()
     private static let machTimeToSeconds: Double = {
         var info = mach_timebase_info_data_t()
         mach_timebase_info(&info)
@@ -1808,6 +1809,9 @@ class SystemMonitor {
         let pidCount = Int(actualBytes) / MemoryLayout<pid_t>.size
         let pids = pidBuf.prefix(pidCount).filter { $0 > 0 }
 
+        // Sampling can run concurrently (initial-load priming vs. the refresh loop), so
+        // work from a snapshot and publish the new cache under a lock.
+        let previousSnapshot = diskIOLock.withLock { previousDiskIO }
         var results: [ProcessDiskInfo] = []
         var newCache: [Int32: (read: UInt64, written: UInt64, time: Date)] = [:]
         newCache.reserveCapacity(pids.count)
@@ -1830,7 +1834,7 @@ class SystemMonitor {
             let curWrite = info.ri_diskio_byteswritten
             newCache[pid] = (read: curRead, written: curWrite, time: now)
 
-            guard let prev = previousDiskIO[pid] else { continue }
+            guard let prev = previousSnapshot[pid] else { continue }
             let elapsed = now.timeIntervalSince(prev.time)
             guard elapsed > 0.1 else { continue }
 
@@ -1852,7 +1856,7 @@ class SystemMonitor {
                                            bytesWritten: writeRate))
         }
 
-        previousDiskIO = newCache
+        diskIOLock.withLock { previousDiskIO = newCache }
         return Array(results.sorted { $0.totalIO > $1.totalIO }.prefix(count))
     }
 

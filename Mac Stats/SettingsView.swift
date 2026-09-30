@@ -10,6 +10,7 @@ import SwiftUI
 struct SettingsView: View {
     @EnvironmentObject var preferences: PreferencesManager
     @Environment(SystemMonitor.self) private var systemMonitor
+    @Environment(\.openWindow) private var openWindow
     @EnvironmentObject var externalIPManager: ExternalIPManager
     let statsHistory: StatsHistoryLogger
 
@@ -58,6 +59,9 @@ struct SettingsView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     HStack {
+                        Button("View History…") {
+                            openWindow(id: "history")
+                        }
                         Button("Reveal in Finder") {
                             statsHistory.revealInFinder()
                         }

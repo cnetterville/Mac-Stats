@@ -2,25 +2,14 @@
 //  LiquidGlassSupport.swift
 //  Mac Stats
 //
-//  Backs the app's card/toolbar/button theme with Apple's real Liquid Glass
-//  APIs (macOS 26+ / Xcode 26 SDK). Every call site elsewhere in the app
-//  (EnhancedCardView, GlassButton, .liquidGlass(), etc.) is unchanged — this
-//  file is the single place that controls how "glass" actually renders, so
-//  updating it here makes the whole app compliant at once.
-//
-//  Layering rule (this is what makes it *correct*, not just re-skinned):
-//  Apple's guidance is explicit that glass must not sample other glass —
-//  nesting one .glassEffect() view inside another causes rendering
-//  artifacts and doubles the offscreen render cost. So:
-//   - Window backgrounds are NOT glass — plain system materials only.
-//   - Toolbars/header strips ARE glass (one layer, floating above content).
-//   - Cards ARE glass, and every screen wraps its group of cards in a single
-//     GlassEffectContainer so multiple cards share one backdrop pass
-//     instead of each paying for their own (see TabbedStatsView.swift,
-//     CardBasedStatsView.swift, Mac_StatsApp.swift for the container sites).
-//   - Small accents nested *inside* a card (icon badges, progress tracks)
-//     use plain Material/Color, never another .glassEffect(), to avoid
-//     glass-on-glass nesting.
+//  Card/toolbar/button styling for the main window, following Apple's Liquid
+//  Glass guidance: glass is the control/navigation layer floating above
+//  content, never the content itself.
+//   - Window backgrounds, cards, rows and header strips are standard
+//     materials (flat), not glass.
+//   - Glass is used only for interactive controls: `.buttonStyle(.glass)`
+//     buttons (GlassButton) and the selected-category pill.
+//   - Glass is never nested inside other glass.
 //
 
 import SwiftUI
@@ -31,22 +20,7 @@ enum LiquidGlassMaterial {
     case ultraThin, thin, regular, thick, ultraThick
     case sidebar, menu, popover, headerView, sheet
 
-    /// Tint strength used when a material is rendered as real Liquid Glass.
-    var glassTintOpacity: Double {
-        switch self {
-        case .ultraThin: return 0.05
-        case .thin: return 0.08
-        case .regular: return 0.12
-        case .thick: return 0.18
-        case .ultraThick: return 0.24
-        case .sidebar, .headerView: return 0.10
-        case .menu, .popover, .sheet: return 0.14
-        }
-    }
-
-    /// Flat (non-glass) material, used only for small accents nested inside
-    /// something that's already glass, where a second glass layer would be
-    /// both visually wrong and technically unsupported.
+    /// The standard material for this role.
     var flatMaterial: Material {
         switch self {
         case .ultraThin: return .ultraThinMaterial
@@ -59,73 +33,30 @@ enum LiquidGlassMaterial {
     }
 }
 
-// MARK: - Card glass modifier
+// MARK: - Card surface modifier (flat material; content layer)
 
 struct LiquidGlassModifier: ViewModifier {
     let material: LiquidGlassMaterial
     let cornerRadius: CGFloat
-    let shadowRadius: CGFloat
-    let shadowOpacity: Double
     let borderWidth: CGFloat
     let borderOpacity: Double
-    let interactive: Bool
 
     init(
         material: LiquidGlassMaterial = .regular,
         cornerRadius: CGFloat = 12,
-        shadowRadius: CGFloat = 10,
-        shadowOpacity: Double = 0.1,
         borderWidth: CGFloat = 0.5,
-        borderOpacity: Double = 0.2,
-        interactive: Bool = false
+        borderOpacity: Double = 0.06
     ) {
         self.material = material
         self.cornerRadius = cornerRadius
-        self.shadowRadius = shadowRadius
-        self.shadowOpacity = shadowOpacity
         self.borderWidth = borderWidth
         self.borderOpacity = borderOpacity
-        self.interactive = interactive
     }
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-        var glass = Glass.regular.tint(Color.primary.opacity(material.glassTintOpacity))
-        if interactive { glass = glass.interactive() }
-
-        return content
-            .glassEffect(glass, in: shape)
-            .clipShape(shape)
-            .overlay(shape.stroke(Color.primary.opacity(borderOpacity), lineWidth: borderWidth))
-            .shadow(color: .black.opacity(shadowOpacity), radius: shadowRadius, x: 0, y: shadowRadius / 3)
-    }
-}
-
-// MARK: - A concrete glass background View (used where a plain `.background(...)`
-// needs a real View, e.g. the menu bar dropdown's header strip).
-
-struct LiquidGlassBackground: View {
-    let material: LiquidGlassMaterial
-    let cornerRadius: CGFloat
-    let borderWidth: CGFloat
-    let borderOpacity: Double
-
-    init(
-        material: LiquidGlassMaterial = .regular,
-        cornerRadius: CGFloat = 12,
-        borderWidth: CGFloat = 0.5,
-        borderOpacity: Double = 0.2
-    ) {
-        self.material = material
-        self.cornerRadius = cornerRadius
-        self.borderWidth = borderWidth
-        self.borderOpacity = borderOpacity
-    }
-
-    var body: some View {
-        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-        Color.clear
-            .glassEffect(.regular.tint(Color.primary.opacity(material.glassTintOpacity)), in: shape)
+        content
+            .background(material.flatMaterial, in: shape)
             .overlay(shape.stroke(Color.primary.opacity(borderOpacity), lineWidth: borderWidth))
     }
 }
@@ -133,40 +64,31 @@ struct LiquidGlassBackground: View {
 // MARK: - View Extensions
 
 extension View {
-    /// Apply real Liquid Glass card styling.
+    /// Flat material surface for cards and rows (content layer, not glass).
     func liquidGlass(
         material: LiquidGlassMaterial = .regular,
         cornerRadius: CGFloat = 12,
-        shadowRadius: CGFloat = 10,
-        shadowOpacity: Double = 0.1,
         borderWidth: CGFloat = 0.5,
-        borderOpacity: Double = 0.2
+        borderOpacity: Double = 0.06
     ) -> some View {
         modifier(LiquidGlassModifier(
             material: material,
             cornerRadius: cornerRadius,
-            shadowRadius: shadowRadius,
-            shadowOpacity: shadowOpacity,
             borderWidth: borderWidth,
             borderOpacity: borderOpacity
         ))
     }
 
-    /// Standard (non-glass) window background. Liquid Glass is reserved for
-    /// floating chrome and content cards that sit above this layer —
-    /// stacking a full glass backdrop *behind* glass cards is exactly the
-    /// "glass sampling glass" case Apple's docs warn against, so the window
-    /// itself deliberately stays a plain system material.
+    /// Standard window background.
     func liquidGlassWindow(material: LiquidGlassMaterial = .sidebar) -> some View {
         background(Color(nsColor: .windowBackgroundColor).ignoresSafeArea())
     }
 
-    /// A toolbar-style glass strip (header bars, tab strips) — a legitimate
-    /// place for glass since it's floating chrome, not a content region.
-    func glassToolbar(material: LiquidGlassMaterial = .headerView) -> some View {
+    /// Header strip: a plain material bar. The buttons inside it carry the glass.
+    func toolbarStrip(material: LiquidGlassMaterial = .headerView) -> some View {
         padding(.horizontal, 16)
             .padding(.vertical, 12)
-            .glassEffect(.regular.tint(Color.primary.opacity(material.glassTintOpacity)), in: Rectangle())
+            .background(material.flatMaterial)
     }
 }
 
@@ -177,41 +99,23 @@ struct EnhancedCardView<Content: View>: View {
     let material: LiquidGlassMaterial
     let padding: CGFloat
     let cornerRadius: CGFloat
-    let enableHoverEffect: Bool
-
-    @State private var isHovered = false
 
     init(
         material: LiquidGlassMaterial = LiquidGlassTheme.cardMaterial,
         padding: CGFloat = 16,
         cornerRadius: CGFloat = LiquidGlassTheme.cardCornerRadius,
-        enableHoverEffect: Bool = true,
         @ViewBuilder content: @escaping () -> Content
     ) {
         self.content = content
         self.material = material
         self.padding = padding
         self.cornerRadius = cornerRadius
-        self.enableHoverEffect = enableHoverEffect
     }
 
     var body: some View {
         content()
             .padding(padding)
-            .modifier(LiquidGlassModifier(
-                material: material,
-                cornerRadius: cornerRadius,
-                shadowRadius: isHovered ? LiquidGlassTheme.shadowRadius * 1.5 : LiquidGlassTheme.shadowRadius,
-                shadowOpacity: isHovered ? LiquidGlassTheme.shadowOpacity * 1.5 : LiquidGlassTheme.shadowOpacity,
-                interactive: enableHoverEffect
-            ))
-            .scaleEffect(isHovered && enableHoverEffect ? 1.02 : 1.0)
-            .animation(.easeInOut(duration: 0.2), value: isHovered)
-            .onHover { hovering in
-                if enableHoverEffect {
-                    isHovered = hovering
-                }
-            }
+            .modifier(LiquidGlassModifier(material: material, cornerRadius: cornerRadius))
     }
 }
 
@@ -255,9 +159,6 @@ struct EnhancedCardHeaderView: View {
                     .fontWeight(.medium)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 2)
-                    // Flat fill, not glass: this badge sits inside a card
-                    // that's already a glass layer, and glass can't sample
-                    // glass, so a nested .glassEffect() here isn't valid.
                     .background(color.opacity(0.2), in: Capsule())
                     .foregroundStyle(color)
             }
@@ -374,10 +275,7 @@ struct GlassInfoRowView: View {
 }
 
 // MARK: - Glass Progress View
-// Intentionally a plain gradient track/fill, not glass: a thin progress bar
-// nested inside a glass card is a decorative accent, and per Apple's
-// guidance glass should be reserved for chrome/content containers, not
-// applied to every small element inside them.
+// Plain track/fill, not glass: progress bars are content.
 
 struct GlassProgressView: View {
     let value: Double
@@ -585,7 +483,4 @@ struct LiquidGlassTheme {
     static let defaultCornerRadius: CGFloat = 12
     static let cardCornerRadius: CGFloat = 12
     static let buttonCornerRadius: CGFloat = 8
-
-    static let shadowRadius: CGFloat = 12
-    static let shadowOpacity: Double = 0.15
 }

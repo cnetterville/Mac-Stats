@@ -106,7 +106,7 @@ struct CardBasedStatsView: View {
                 }
             }
         }
-        .glassToolbar(material: LiquidGlassTheme.headerMaterial)
+        .toolbarStrip(material: LiquidGlassTheme.headerMaterial)
     }
     
     // MARK: - Card Views with Enhanced Glass Effects
@@ -1093,7 +1093,7 @@ struct CardBasedStatsView: View {
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
-        .liquidGlass(material: .ultraThin, cornerRadius: 6, shadowRadius: 2, shadowOpacity: 0.1)
+        .liquidGlass(material: .ultraThin, cornerRadius: 6)
     }
     
     private func diskCard() -> some View {
@@ -1219,7 +1219,7 @@ struct CardBasedStatsView: View {
             }
         }
         .padding(.horizontal, 8).padding(.vertical, 4)
-        .liquidGlass(material: .ultraThin, cornerRadius: 6, shadowRadius: 2, shadowOpacity: 0.1)
+        .liquidGlass(material: .ultraThin, cornerRadius: 6)
     }
 
     private func powerConsumptionCard() -> some View {

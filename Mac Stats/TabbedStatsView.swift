@@ -111,48 +111,52 @@ struct TabbedStatsView: View {
                 }
             }
         }
-        .glassToolbar(material: LiquidGlassTheme.headerMaterial)
+        .toolbarStrip(material: LiquidGlassTheme.headerMaterial)
     }
     
     private var categoryPicker: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(StatsCategory.allCases, id: \.self) { category in
-                    glassCategoryButton(for: category)
+            GlassEffectContainer(spacing: 8) {
+                HStack(spacing: 8) {
+                    ForEach(StatsCategory.allCases, id: \.self) { category in
+                        glassCategoryButton(for: category)
+                    }
                 }
             }
             .padding(.horizontal, 16)
         }
         .padding(.vertical, 8)
-        .liquidGlass(material: .headerView, cornerRadius: 0, shadowRadius: 4, shadowOpacity: 0.1)
+        .background(LiquidGlassTheme.headerMaterial.flatMaterial)
     }
-    
+
+    @ViewBuilder
+    private func categoryLabel(for category: StatsCategory, isSelected: Bool) -> some View {
+        let label = HStack(spacing: 6) {
+            Image(systemName: category.icon)
+                .font(.caption)
+            Text(category.rawValue)
+                .font(.caption)
+                .fontWeight(.medium)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+        .foregroundStyle(isSelected ? Color.primary : Color.secondary)
+
+        if isSelected {
+            label.glassEffect(.regular.tint(category.color.opacity(0.3)).interactive(), in: Capsule())
+        } else {
+            label
+        }
+    }
+
     private func glassCategoryButton(for category: StatsCategory) -> some View {
         Button(action: {
             // Temporarily disable menu bar updates during tab transition to prevent SwiftUI warnings
             imageManager.temporarilyDisableUpdates()
             selectedCategory = category
         }) {
-            HStack(spacing: 6) {
-                Image(systemName: category.icon)
-                    .font(.caption)
-                Text(category.rawValue)
-                    .font(.caption)
-                    .fontWeight(.medium)
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 6)
-            .liquidGlass(
-                material: selectedCategory == category ? .thin : .ultraThin,
-                cornerRadius: 16,
-                shadowRadius: selectedCategory == category ? 6 : 2,
-                shadowOpacity: selectedCategory == category ? 0.2 : 0.1,
-                borderWidth: selectedCategory == category ? 1 : 0.5,
-                borderOpacity: selectedCategory == category ? 0.3 : 0.1
-            )
-            .foregroundStyle(selectedCategory == category ? category.color : .secondary)
-            .scaleEffect(selectedCategory == category ? 1.05 : 1.0)
-            .animation(.easeInOut(duration: 0.2), value: selectedCategory == category)
+            categoryLabel(for: category, isSelected: selectedCategory == category)
+                .contentShape(Capsule())
         }
         .buttonStyle(.plain)
     }

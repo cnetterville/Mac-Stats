@@ -48,7 +48,7 @@ struct StatsProcessRow: View {
         .padding(.vertical, 4)
 
         if glassStyle {
-            row.liquidGlass(material: .ultraThin, cornerRadius: 6, shadowRadius: 2, shadowOpacity: 0.1)
+            row.liquidGlass(material: .ultraThin, cornerRadius: 6)
         } else {
             row
                 .background(Color(NSColor.controlBackgroundColor).opacity(0.5))
