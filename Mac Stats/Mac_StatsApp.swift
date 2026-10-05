@@ -245,6 +245,9 @@ struct MenuBarDropdownView: View {
         // collapsed to the 320pt floor instead of sizing to its own content.
         // Back to the known-good fixed size.
         .frame(width: 350, height: 620)
+        // Opaque base so the materials above/below don't just show the desktop through,
+        // which washes out on light backgrounds.
+        .background(Color(nsColor: .windowBackgroundColor))
         .onAppear {
             bluetoothBatteries.preferences = preferences
         }

@@ -46,7 +46,7 @@ struct CardBackground: View {
             .fill(.thinMaterial)
             .overlay(
                 RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
-                    .stroke(Color.primary.opacity(0.06), lineWidth: 0.5)
+                    .stroke(Color.primary.opacity(0.12), lineWidth: 0.5)
             )
     }
 }
