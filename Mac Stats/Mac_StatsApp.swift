@@ -748,12 +748,8 @@ struct CPUSectionView: View {
                     }
 
                     if extras.gpuHistory.count >= 2 {
-                        SparklineView(data: extras.gpuHistory,
-                                      lineColor: .orange,
-                                      lineWidth: 1.2,
-                                      fixedMin: 0,
-                                      fixedMax: 100)
-                            .frame(height: 24)
+                        MetricChart(data: extras.gpuHistory, color: .indigo, fixedDomain: 0...100) { _ in "100%" }
+                            .frame(height: 40)
                     }
                 }
                 .padding(.horizontal, Theme.Spacing.lg)
@@ -2490,195 +2486,6 @@ struct NetworkProcessRowView: View {
     }
 }
 
-// Network Sparkline View
-struct NetworkSparklineView: View {
-    let data: [Double]
-    let color: Color
-    
-    var body: some View {
-        GeometryReader { geometry in
-            ZStack(alignment: .bottom) {
-                // Gradient fill
-                LinearGradient(
-                    colors: [
-                        color.opacity(0.3),
-                        color.opacity(0.1),
-                        color.opacity(0.05)
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-                .mask(
-                    areaPath(in: geometry.size)
-                )
-                
-                // Line path
-                linePath(in: geometry.size)
-                    .stroke(
-                        color,
-                        style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round)
-                    )
-            }
-        }
-        .background(
-            RoundedRectangle(cornerRadius: Theme.Radius.control)
-                .fill(Color.black.opacity(0.05))
-        )
-        .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.control))
-    }
-    
-    private func linePath(in size: CGSize) -> Path {
-        Path { path in
-            guard !data.isEmpty else { return }
-            
-            // Convert to Mbps and find max
-            let mbpsData = data.map { ($0 * 8) / 1_000_000 }
-            let maxValue = max(mbpsData.max() ?? 1, 0.1)
-            let stepX = size.width / CGFloat(max(mbpsData.count - 1, 1))
-            let stepY = size.height
-            
-            path.move(to: CGPoint(
-                x: 0,
-                y: stepY - (CGFloat(mbpsData[0]) / CGFloat(maxValue)) * stepY
-            ))
-            
-            for (index, value) in mbpsData.enumerated() {
-                let x = CGFloat(index) * stepX
-                let y = stepY - (CGFloat(value) / CGFloat(maxValue)) * stepY
-                path.addLine(to: CGPoint(x: x, y: y))
-            }
-        }
-    }
-    
-    private func areaPath(in size: CGSize) -> Path {
-        Path { path in
-            guard !data.isEmpty else { return }
-            
-            let mbpsData = data.map { ($0 * 8) / 1_000_000 }
-            let maxValue = max(mbpsData.max() ?? 1, 0.1)
-            let stepX = size.width / CGFloat(max(mbpsData.count - 1, 1))
-            let stepY = size.height
-            
-            path.move(to: CGPoint(x: 0, y: stepY))
-            path.addLine(to: CGPoint(
-                x: 0,
-                y: stepY - (CGFloat(mbpsData[0]) / CGFloat(maxValue)) * stepY
-            ))
-            
-            for (index, value) in mbpsData.enumerated() {
-                let x = CGFloat(index) * stepX
-                let y = stepY - (CGFloat(value) / CGFloat(maxValue)) * stepY
-                path.addLine(to: CGPoint(x: x, y: y))
-            }
-            
-            path.addLine(to: CGPoint(x: size.width, y: stepY))
-            path.closeSubpath()
-        }
-    }
-}
-
-// CPU Sparkline View - Enhanced with gradient fill
-struct CPUSparklineView: View {
-    let data: [Double]
-    
-    var body: some View {
-        GeometryReader { geometry in
-            ZStack(alignment: .bottom) {
-                // Background grid lines
-                Path { path in
-                    for i in 0...4 {
-                        let y = geometry.size.height * CGFloat(i) / 4
-                        path.move(to: CGPoint(x: 0, y: y))
-                        path.addLine(to: CGPoint(x: geometry.size.width, y: y))
-                    }
-                }
-                .stroke(Color.gray.opacity(0.1), style: StrokeStyle(lineWidth: 0.5, dash: [2, 2]))
-                
-                // Gradient fill
-                LinearGradient(
-                    colors: [
-                        Color.blue.opacity(0.3),
-                        Color.blue.opacity(0.1),
-                        Color.blue.opacity(0.05)
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-                .mask(
-                    areaPath(in: geometry.size)
-                )
-                
-                // Line path
-                linePath(in: geometry.size)
-                    .stroke(
-                        LinearGradient(
-                            colors: [Color.blue, Color.blue.opacity(0.8)],
-                            startPoint: .leading,
-                            endPoint: .trailing
-                        ),
-                        style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round)
-                    )
-            }
-        }
-        .background(
-            RoundedRectangle(cornerRadius: Theme.Radius.control)
-                .fill(Color.black.opacity(0.05))
-        )
-        .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.control))
-    }
-    
-    private func linePath(in size: CGSize) -> Path {
-        Path { path in
-            guard !data.isEmpty else { return }
-            
-            let maxValue = max(data.max() ?? 100, 1)
-            let stepX = size.width / CGFloat(max(data.count - 1, 1))
-            let stepY = size.height
-            
-            path.move(to: CGPoint(
-                x: 0,
-                y: stepY - (CGFloat(data[0]) / CGFloat(maxValue)) * stepY
-            ))
-            
-            for (index, value) in data.enumerated() {
-                let x = CGFloat(index) * stepX
-                let y = stepY - (CGFloat(value) / CGFloat(maxValue)) * stepY
-                path.addLine(to: CGPoint(x: x, y: y))
-            }
-        }
-    }
-    
-    private func areaPath(in size: CGSize) -> Path {
-        Path { path in
-            guard !data.isEmpty else { return }
-            
-            let maxValue = max(data.max() ?? 100, 1)
-            let stepX = size.width / CGFloat(max(data.count - 1, 1))
-            let stepY = size.height
-            
-            // Start at bottom left
-            path.move(to: CGPoint(x: 0, y: stepY))
-            
-            // Draw line to first data point
-            path.addLine(to: CGPoint(
-                x: 0,
-                y: stepY - (CGFloat(data[0]) / CGFloat(maxValue)) * stepY
-            ))
-            
-            // Draw through all data points
-            for (index, value) in data.enumerated() {
-                let x = CGFloat(index) * stepX
-                let y = stepY - (CGFloat(value) / CGFloat(maxValue)) * stepY
-                path.addLine(to: CGPoint(x: x, y: y))
-            }
-            
-            // Complete the area back to bottom
-            path.addLine(to: CGPoint(x: size.width, y: stepY))
-            path.closeSubpath()
-        }
-    }
-}
-
 // MARK: - Per-Core CPU Usage Grid
 struct CoreUsageGridView: View {
     let coreUsages: [Double]
@@ -2722,175 +2529,59 @@ struct CoreUsageGridView: View {
     }
 }
 
-// Power Sparkline View
+// MARK: - Dropdown charts (thin wrappers over MetricChart)
+
+// Network throughput; input is bytes/s, shown in Mbps with an auto-scaled axis.
+struct NetworkSparklineView: View {
+    let data: [Double]
+    let color: Color
+
+    var body: some View {
+        MetricChart(data: data.map { ($0 * 8) / 1_000_000 }, color: color, minTop: 0.1) { top in
+            top >= 10 ? String(format: "%.0f Mbps", top) : String(format: "%.1f Mbps", top)
+        }
+    }
+}
+
+// CPU usage, fixed 0-100% scale.
+struct CPUSparklineView: View {
+    let data: [Double]
+
+    var body: some View {
+        MetricChart(data: data, color: .blue, fixedDomain: 0...100) { _ in "100%" }
+    }
+}
+
+// Total system power, scaled to the thermal profile's red line (or the data peak if higher).
 struct PowerSparklineView: View {
     let data: [Double]
     let maxWatts: Double
 
     var body: some View {
-        GeometryReader { geometry in
-            ZStack(alignment: .bottom) {
-                Path { path in
-                    for i in 0...4 {
-                        let y = geometry.size.height * CGFloat(i) / 4
-                        path.move(to: CGPoint(x: 0, y: y))
-                        path.addLine(to: CGPoint(x: geometry.size.width, y: y))
-                    }
-                }
-                .stroke(Color.gray.opacity(0.1), style: StrokeStyle(lineWidth: 0.5, dash: [2, 2]))
-
-                LinearGradient(
-                    colors: [Color.yellow.opacity(0.3), Color.yellow.opacity(0.1), Color.yellow.opacity(0.05)],
-                    startPoint: .top, endPoint: .bottom
-                )
-                .mask(areaPath(in: geometry.size))
-
-                linePath(in: geometry.size)
-                    .stroke(
-                        LinearGradient(colors: [Color.yellow, Color.orange],
-                                       startPoint: .leading, endPoint: .trailing),
-                        style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round)
-                    )
-            }
-        }
-        .background(RoundedRectangle(cornerRadius: Theme.Radius.control).fill(Color.black.opacity(0.05)))
-        .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.control))
-    }
-
-    private func linePath(in size: CGSize) -> Path {
-        Path { path in
-            guard !data.isEmpty else { return }
-            let scale = max(maxWatts, data.max() ?? 1)
-            let stepX = size.width / CGFloat(max(data.count - 1, 1))
-            path.move(to: CGPoint(x: 0, y: size.height - CGFloat(data[0] / scale) * size.height))
-            for (i, v) in data.enumerated() {
-                path.addLine(to: CGPoint(x: CGFloat(i) * stepX, y: size.height - CGFloat(v / scale) * size.height))
-            }
-        }
-    }
-
-    private func areaPath(in size: CGSize) -> Path {
-        Path { path in
-            guard !data.isEmpty else { return }
-            let scale = max(maxWatts, data.max() ?? 1)
-            let stepX = size.width / CGFloat(max(data.count - 1, 1))
-            path.move(to: CGPoint(x: 0, y: size.height))
-            path.addLine(to: CGPoint(x: 0, y: size.height - CGFloat(data[0] / scale) * size.height))
-            for (i, v) in data.enumerated() {
-                path.addLine(to: CGPoint(x: CGFloat(i) * stepX, y: size.height - CGFloat(v / scale) * size.height))
-            }
-            path.addLine(to: CGPoint(x: size.width, y: size.height))
-            path.closeSubpath()
+        let top = max(maxWatts, data.max() ?? 1)
+        MetricChart(data: data, color: .orange, fixedDomain: 0...top) { top in
+            String(format: "%.0f W", top)
         }
     }
 }
 
-// Memory Sparkline View - mirrors CPUSparklineView with purple colouring
+// Memory usage, fixed 0-100% scale.
 struct MemorySparklineView: View {
     let data: [Double]
 
     var body: some View {
-        GeometryReader { geometry in
-            ZStack(alignment: .bottom) {
-                Path { path in
-                    for i in 0...4 {
-                        let y = geometry.size.height * CGFloat(i) / 4
-                        path.move(to: CGPoint(x: 0, y: y))
-                        path.addLine(to: CGPoint(x: geometry.size.width, y: y))
-                    }
-                }
-                .stroke(Color.gray.opacity(0.1), style: StrokeStyle(lineWidth: 0.5, dash: [2, 2]))
-
-                LinearGradient(
-                    colors: [Color.purple.opacity(0.3), Color.purple.opacity(0.1), Color.purple.opacity(0.05)],
-                    startPoint: .top, endPoint: .bottom
-                )
-                .mask(areaPath(in: geometry.size))
-
-                linePath(in: geometry.size)
-                    .stroke(
-                        LinearGradient(colors: [Color.purple, Color.purple.opacity(0.8)],
-                                       startPoint: .leading, endPoint: .trailing),
-                        style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round)
-                    )
-            }
-        }
-        .background(RoundedRectangle(cornerRadius: Theme.Radius.control).fill(Color.black.opacity(0.05)))
-        .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.control))
-    }
-
-    private func linePath(in size: CGSize) -> Path {
-        Path { path in
-            guard !data.isEmpty else { return }
-            let stepX = size.width / CGFloat(max(data.count - 1, 1))
-            path.move(to: CGPoint(x: 0, y: size.height - CGFloat(data[0] / 100) * size.height))
-            for (i, v) in data.enumerated() {
-                path.addLine(to: CGPoint(x: CGFloat(i) * stepX, y: size.height - CGFloat(v / 100) * size.height))
-            }
-        }
-    }
-
-    private func areaPath(in size: CGSize) -> Path {
-        Path { path in
-            guard !data.isEmpty else { return }
-            let stepX = size.width / CGFloat(max(data.count - 1, 1))
-            path.move(to: CGPoint(x: 0, y: size.height))
-            path.addLine(to: CGPoint(x: 0, y: size.height - CGFloat(data[0] / 100) * size.height))
-            for (i, v) in data.enumerated() {
-                path.addLine(to: CGPoint(x: CGFloat(i) * stepX, y: size.height - CGFloat(v / 100) * size.height))
-            }
-            path.addLine(to: CGPoint(x: size.width, y: size.height))
-            path.closeSubpath()
-        }
+        MetricChart(data: data, color: .purple, fixedDomain: 0...100) { _ in "100%" }
     }
 }
 
-// Generic sparkline for any already-scaled rate data (MB/s, etc.)
+// Disk throughput in MB/s with an auto-scaled axis.
 struct GenericSparklineView: View {
     let data: [Double]
     let color: Color
 
     var body: some View {
-        GeometryReader { geometry in
-            ZStack(alignment: .bottom) {
-                LinearGradient(
-                    colors: [color.opacity(0.3), color.opacity(0.05)],
-                    startPoint: .top, endPoint: .bottom
-                )
-                .mask(areaPath(in: geometry.size))
-
-                linePath(in: geometry.size)
-                    .stroke(color, style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
-            }
-        }
-        .background(RoundedRectangle(cornerRadius: Theme.Radius.control).fill(Color.black.opacity(0.05)))
-        .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.control))
-    }
-
-    private func linePath(in size: CGSize) -> Path {
-        Path { path in
-            guard data.count > 1 else { return }
-            let maxVal = max(data.max() ?? 1, 0.001)
-            let stepX = size.width / CGFloat(data.count - 1)
-            path.move(to: CGPoint(x: 0, y: size.height - CGFloat(data[0] / maxVal) * size.height))
-            for (i, v) in data.enumerated() {
-                path.addLine(to: CGPoint(x: CGFloat(i) * stepX, y: size.height - CGFloat(v / maxVal) * size.height))
-            }
-        }
-    }
-
-    private func areaPath(in size: CGSize) -> Path {
-        Path { path in
-            guard data.count > 1 else { return }
-            let maxVal = max(data.max() ?? 1, 0.001)
-            let stepX = size.width / CGFloat(data.count - 1)
-            path.move(to: CGPoint(x: 0, y: size.height))
-            path.addLine(to: CGPoint(x: 0, y: size.height - CGFloat(data[0] / maxVal) * size.height))
-            for (i, v) in data.enumerated() {
-                path.addLine(to: CGPoint(x: CGFloat(i) * stepX, y: size.height - CGFloat(v / maxVal) * size.height))
-            }
-            path.addLine(to: CGPoint(x: size.width, y: size.height))
-            path.closeSubpath()
+        MetricChart(data: data, color: color, minTop: 0.1) { top in
+            top >= 10 ? String(format: "%.0f MB/s", top) : String(format: "%.1f MB/s", top)
         }
     }
 }
@@ -3182,8 +2873,10 @@ struct PowerSectionView: View {
                     }
 
                     if extras.energySupported && extras.energyHistory.count >= 2 {
-                        SparklineView(data: extras.energyHistory, lineColor: .orange, lineWidth: 1.2)
-                            .frame(height: 24)
+                        MetricChart(data: extras.energyHistory, color: .orange, minTop: 100) { top in
+                            String(format: "%.0f mW", top)
+                        }
+                        .frame(height: 40)
                     }
 
                     ForEach(extras.topEnergyProcesses) { process in

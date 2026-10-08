@@ -257,6 +257,7 @@ struct HistoryView: View {
                 )
                 .foregroundStyle(metric.color)
                 .interpolationMethod(.monotone)
+                .lineStyle(StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
             }
 
             if let selected {
@@ -286,15 +287,42 @@ struct HistoryView: View {
         .chartXSelection(value: $selectedDate)
         .chartYScale(domain: yDomain)
         .chartXAxis {
-            AxisMarks(values: .automatic(desiredCount: 6)) { _ in
-                AxisGridLine()
-                AxisTick()
+            AxisMarks(values: .automatic(desiredCount: 5)) { _ in
                 AxisValueLabel(format: xAxisFormat)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
+        }
+        .chartYAxis {
+            AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) { value in
+                AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
+                    .foregroundStyle(.quaternary)
+                AxisValueLabel {
+                    if let number = value.as(Double.self) {
+                        Text(yAxisLabel(number))
+                            .font(.caption)
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+        }
+        .chartPlotStyle { plot in
+            plot
+                .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous))
         }
     }
 
     // MARK: Derived values
+
+    private func yAxisLabel(_ value: Double) -> String {
+        switch metric {
+        case .cpu, .memory, .disk, .battery: return String(format: "%.0f%%", value)
+        case .temperature: return String(format: "%.0f%@", value, preferences.temperatureUnit.symbol)
+        case .fan: return String(format: "%.0f", value)
+        case .power: return String(format: "%.0f W", value)
+        }
+    }
 
     private var xAxisFormat: Date.FormatStyle {
         if let duration = range.duration, duration <= 24 * 3_600 {

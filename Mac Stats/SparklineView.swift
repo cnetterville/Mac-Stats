@@ -15,14 +15,19 @@ struct SparklineView: View {
     let lineWidth: CGFloat
     var fixedMin: Double? = nil
     var fixedMax: Double? = nil
+    var showsArea = true
+    var endPointSize: CGFloat = 20
 
     init(data: [Double], lineColor: Color = .blue, lineWidth: CGFloat = 2.0,
-         fixedMin: Double? = nil, fixedMax: Double? = nil) {
+         fixedMin: Double? = nil, fixedMax: Double? = nil,
+         showsArea: Bool = true, endPointSize: CGFloat = 20) {
         self.data = data
         self.lineColor = lineColor
         self.lineWidth = lineWidth
         self.fixedMin = fixedMin
         self.fixedMax = fixedMax
+        self.showsArea = showsArea
+        self.endPointSize = endPointSize
     }
 
     private var yDomain: ClosedRange<Double> {
@@ -37,18 +42,20 @@ struct SparklineView: View {
         } else {
             Chart {
                 ForEach(Array(data.enumerated()), id: \.offset) { index, value in
-                    AreaMark(
-                        x: .value("i", index),
-                        y: .value("v", value)
-                    )
-                    .interpolationMethod(.catmullRom)
-                    .foregroundStyle(
-                        LinearGradient(
-                            colors: [lineColor.opacity(0.45), lineColor.opacity(0.0)],
-                            startPoint: .top,
-                            endPoint: .bottom
+                    if showsArea {
+                        AreaMark(
+                            x: .value("i", index),
+                            y: .value("v", value)
                         )
-                    )
+                        .interpolationMethod(.catmullRom)
+                        .foregroundStyle(
+                            LinearGradient(
+                                colors: [lineColor.opacity(0.45), lineColor.opacity(0.0)],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        )
+                    }
 
                     LineMark(
                         x: .value("i", index),
@@ -65,7 +72,7 @@ struct SparklineView: View {
                         y: .value("v", last)
                     )
                     .foregroundStyle(lineColor)
-                    .symbolSize(20)
+                    .symbolSize(endPointSize)
                 }
             }
             .chartLegend(.hidden)
@@ -78,6 +85,75 @@ struct SparklineView: View {
     }
 }
 
+// Shared dropdown chart: one flat-colour line over a faint area on the system
+// quaternary fill, with the top of the scale labelled so the axis is never a guess.
+struct MetricChart: View {
+    let data: [Double]
+    let color: Color
+    var fixedDomain: ClosedRange<Double>? = nil
+    var minTop: Double = 1
+    let scaleLabel: (Double) -> String
+
+    private var bottom: Double { fixedDomain?.lowerBound ?? 0 }
+    private var top: Double {
+        if let fixedDomain { return fixedDomain.upperBound }
+        return max(data.max() ?? 0, minTop)
+    }
+
+    var body: some View {
+        Group {
+            if data.count < 2 {
+                Color.clear
+            } else {
+                Chart {
+                    ForEach(Array(data.enumerated()), id: \.offset) { index, value in
+                        AreaMark(
+                            x: .value("i", index),
+                            yStart: .value("base", bottom),
+                            yEnd: .value("v", value)
+                        )
+                        .interpolationMethod(.monotone)
+                        .foregroundStyle(color.opacity(0.15))
+
+                        LineMark(
+                            x: .value("i", index),
+                            y: .value("v", value)
+                        )
+                        .interpolationMethod(.monotone)
+                        .foregroundStyle(color)
+                        .lineStyle(StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
+                    }
+
+                    if let last = data.last {
+                        PointMark(x: .value("i", data.count - 1), y: .value("v", last))
+                            .foregroundStyle(color)
+                            .symbolSize(24)
+                    }
+                }
+                .chartLegend(.hidden)
+                .chartXAxis(.hidden)
+                .chartYAxis(.hidden)
+                .chartXScale(domain: 0...(data.count - 1))
+                .chartYScale(domain: bottom...max(top, bottom + 0.001))
+                .chartPlotStyle { $0.background(Color.clear) }
+                .padding(.horizontal, 6)
+                .padding(.vertical, 6)
+            }
+        }
+        .background(
+            RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
+                .fill(.quaternary)
+        )
+        .overlay(alignment: .topLeading) {
+            Text(scaleLabel(top))
+                .font(.system(size: Theme.FontSize.caption, design: .monospaced))
+                .foregroundStyle(.tertiary)
+                .padding(.horizontal, 6)
+                .padding(.top, 3)
+        }
+    }
+}
+
 // Bar histogram for the menu bar — one vertical bar per sample, newest on the
 // right. Drawn with Canvas rather than Swift Charts to stay crisp at ~16 pt tall.
 struct BarHistogramView: View {
@@ -85,8 +161,8 @@ struct BarHistogramView: View {
     let barColor: Color
     var fixedMin: Double? = nil
     var fixedMax: Double? = nil
-    var barWidth: CGFloat = 2
-    var barSpacing: CGFloat = 1
+    var barWidth: CGFloat = 1.5
+    var barSpacing: CGFloat = 0.5
 
     var body: some View {
         Canvas { context, size in
@@ -102,13 +178,16 @@ struct BarHistogramView: View {
 
             // Right-align so the newest sample hugs the right edge
             var x = size.width - CGFloat(samples.count) * slot + barSpacing
-            for value in samples {
+            let count = samples.count
+            for (index, value) in samples.enumerated() {
                 let fraction = min(max((value - lo) / range, 0), 1)
                 let barHeight = max(1, size.height * CGFloat(fraction))
                 let rect = CGRect(x: x, y: size.height - barHeight,
                                   width: barWidth, height: barHeight)
+                // Older samples fade so the direction of time reads at a glance.
+                let age = count > 1 ? Double(index) / Double(count - 1) : 1
                 context.fill(Path(roundedRect: rect, cornerRadius: 0.5),
-                             with: .color(barColor))
+                             with: .color(barColor.opacity(0.4 + 0.6 * age)))
                 x += slot
             }
         }

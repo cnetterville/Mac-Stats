@@ -155,7 +155,7 @@ class PreferencesManager: ObservableObject {
     @Published var showMenuBarPowerChart: Bool = false
     @Published var showMenuBarTempChart: Bool = false
     @Published var showMenuBarFanChart: Bool = false
-    @Published var menuBarChartStyle: MenuBarChartStyle = .line
+    @Published var menuBarChartStyle: MenuBarChartStyle = .bars
     @Published var updateInterval: TimeInterval = 3.0  // Increased from 2 to 3 seconds for menubar app
     @Published var powerUpdateInterval: TimeInterval = 60.0  // Increased from 30 to 60 seconds - reduces macmon calls
     @Published var launchAtStartup: Bool = false
@@ -308,7 +308,7 @@ class PreferencesManager: ObservableObject {
         showMenuBarPowerChart = UserDefaults.standard.object(forKey: Keys.showMenuBarPowerChart.rawValue) as? Bool ?? false
         showMenuBarTempChart = UserDefaults.standard.object(forKey: Keys.showMenuBarTempChart.rawValue) as? Bool ?? false
         showMenuBarFanChart = UserDefaults.standard.object(forKey: Keys.showMenuBarFanChart.rawValue) as? Bool ?? false
-        menuBarChartStyle = MenuBarChartStyle(rawValue: UserDefaults.standard.integer(forKey: Keys.menuBarChartStyle.rawValue)) ?? .line
+        menuBarChartStyle = (UserDefaults.standard.object(forKey: Keys.menuBarChartStyle.rawValue) as? Int).flatMap(MenuBarChartStyle.init(rawValue:)) ?? .bars
         updateInterval = UserDefaults.standard.double(forKey: Keys.updateInterval.rawValue) != 0 ? UserDefaults.standard.double(forKey: Keys.updateInterval.rawValue) : 3.0  // Default 3 seconds
         powerUpdateInterval = UserDefaults.standard.double(forKey: Keys.powerUpdateInterval.rawValue) != 0 ? UserDefaults.standard.double(forKey: Keys.powerUpdateInterval.rawValue) : 60.0  // Default 60 seconds
         launchAtStartup = UserDefaults.standard.bool(forKey: Keys.launchAtStartup.rawValue)

@@ -141,14 +141,12 @@ struct MenuBarIconView: View {
             .frame(width: 1, height: 14)
     }
 
-    // A dark backdrop chip behind each menu-bar sparkline. Without it, the line's
-    // visibility depended entirely on the menu bar's own background — nearly
-    // invisible over a busy wallpaper or a light-appearance menu bar. This gives
-    // every sparkline consistent contrast no matter what's behind it.
+    // A faint track behind each menu-bar chart so it reads as a contained widget
+    // and keeps some contrast over busy wallpapers.
     @ViewBuilder
     private func sparklineBackdrop() -> some View {
-        RoundedRectangle(cornerRadius: 3)
-            .fill(isLightBar ? Color.black.opacity(0.08) : Color.black.opacity(0.35))
+        RoundedRectangle(cornerRadius: 3, style: .continuous)
+            .fill(neutral.opacity(0.12))
     }
     
     private func formatCompactUptime(_ uptime: TimeInterval) -> String {
@@ -202,13 +200,16 @@ struct MenuBarIconView: View {
         Group {
             switch preferences.menuBarChartStyle {
             case .line:
-                SparklineView(data: data, lineColor: color, lineWidth: 1.6,
-                              fixedMin: domain.min, fixedMax: domain.max)
+                SparklineView(data: data, lineColor: color, lineWidth: 1.25,
+                              fixedMin: domain.min, fixedMax: domain.max,
+                              showsArea: false, endPointSize: 7)
             case .bars:
                 BarHistogramView(data: data, barColor: color,
                                  fixedMin: domain.min, fixedMax: domain.max)
             }
         }
+        .padding(.horizontal, 2)
+        .padding(.vertical, 2)
         .frame(width: 28, height: 16)
         .background(sparklineBackdrop())
     }
