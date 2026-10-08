@@ -43,7 +43,7 @@ struct MenuBarIconView: View {
         }
     }
 
-    /// Estimated total menu bar item width for the enabled stats, including padding and dividers.
+    /// Estimated total menu bar item width for the enabled stats, including padding.
     static func estimatedWidth(preferences: PreferencesManager) -> CGFloat {
         let enabled = preferences.menuBarStatOrder.filter { stat in
             switch stat {
@@ -58,8 +58,7 @@ struct MenuBarIconView: View {
             case .battery:  return preferences.showMenuBarBattery
             }
         }
-        let slots = enabled.reduce(CGFloat(0)) { $0 + slotWidth($1, preferences: preferences) + 4 }
-        return slots + CGFloat(max(enabled.count - 1, 0))
+        return enabled.reduce(CGFloat(0)) { $0 + slotWidth($1, preferences: preferences) + 4 }
     }
     private let compactSpacing: CGFloat = -3 // Reduced from -4 to -3
     
@@ -126,19 +125,11 @@ struct MenuBarIconView: View {
     private func enabledStatsView() -> some View {
         let stats = visibleStats
         return HStack(alignment: .center, spacing: 0) {
-            ForEach(Array(stats.enumerated()), id: \.element) { index, stat in
-                if index > 0 { statDivider() }
+            ForEach(stats, id: \.self) { stat in
                 statView(for: stat).padding(.horizontal, 2)
             }
         }
         .monospacedDigit()
-    }
-
-    @ViewBuilder
-    private func statDivider() -> some View {
-        Rectangle()
-            .fill(neutral.opacity(0.25))
-            .frame(width: 1, height: 14)
     }
 
     // A faint track behind each menu-bar chart so it reads as a contained widget
