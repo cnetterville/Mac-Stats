@@ -201,7 +201,6 @@ struct MenuBarDropdownView: View {
                 .padding(.horizontal, Theme.Spacing.md)
                 .padding(.top, Theme.Spacing.md)
                 .padding(.bottom, Theme.Spacing.sm)
-                .background(Rectangle().fill(.regularMaterial))
 
             Divider()
 
@@ -245,9 +244,7 @@ struct MenuBarDropdownView: View {
         // collapsed to the 320pt floor instead of sizing to its own content.
         // Back to the known-good fixed size.
         .frame(width: 350, height: 620)
-        // Opaque base so the materials above/below don't just show the desktop through,
-        // which washes out on light backgrounds.
-        .background(Color(nsColor: .windowBackgroundColor))
+        .background(.thickMaterial)
         .onAppear {
             bluetoothBatteries.preferences = preferences
         }
@@ -343,7 +340,6 @@ struct MenuBarDropdownView: View {
         }
         .padding(.horizontal, Theme.Spacing.md)
         .padding(.vertical, Theme.Spacing.sm)
-        .background(Rectangle().fill(.regularMaterial))
     }
 
     @ViewBuilder

@@ -4,7 +4,7 @@
 //
 //  Shared design tokens for the menu bar dropdown: corner radii, spacing,
 //  type sizes, and the one card background. Style rules:
-//   - Cards are a solid fill with a hairline border; glass is reserved for
+//   - Cards use the system quaternary fill; glass is reserved for
 //     the tab selector (see MenuBarDropdownView).
 //   - Saturated green/orange/red mean status. Identity colors (e.g. network)
 //     use hues that never appear in the status scale.
@@ -43,10 +43,6 @@ enum Theme {
 struct CardBackground: View {
     var body: some View {
         RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
-            .fill(Color.primary.opacity(0.07))
-            .overlay(
-                RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
-                    .stroke(Color.primary.opacity(0.12), lineWidth: 0.5)
-            )
+            .fill(.quaternary)
     }
 }
