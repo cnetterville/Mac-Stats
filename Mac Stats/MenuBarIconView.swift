@@ -10,10 +10,57 @@ import SwiftUI
 struct MenuBarIconView: View {
     @Environment(SystemMonitor.self) private var systemMonitor
     @EnvironmentObject var preferences: PreferencesManager
-    
-    private let compactFont = Font.system(size: 9, weight: .regular, design: .monospaced)
-    private let dataFont = Font.system(size: 11, weight: .regular, design: .monospaced)
-    private let networkFont = Font.system(size: 10, weight: .regular, design: .monospaced)
+
+    /// True when the menu bar itself is light, so text must be dark to stay readable.
+    var isLightBar = false
+
+    private var neutral: Color { isLightBar ? .black : .white }
+    private var warning: Color { isLightBar ? Color(red: 0.72, green: 0.5, blue: 0) : .yellow }
+
+    // The thermal-profile colors are tuned for a dark bar (.white / .yellow); remap them.
+    private func adapt(_ color: Color) -> Color {
+        if color == .white { return neutral }
+        if color == .yellow { return warning }
+        return color
+    }
+
+    private let compactFont = Font.system(size: 10, weight: .regular, design: .monospaced)
+    private let dataFont = Font.system(size: 12, weight: .regular, design: .monospaced)
+    private let networkFont = Font.system(size: 11, weight: .regular, design: .monospaced)
+
+    /// Width of a stat's slot in the menu bar. The network slot sizes to its content, so 56 is an estimate.
+    static func slotWidth(_ stat: MenuBarStatID, preferences: PreferencesManager) -> CGFloat {
+        switch stat {
+        case .cpu:      return preferences.showMenuBarCPUChart ? 66 : 35
+        case .memory:   return preferences.showMenuBarMemChart ? 66 : 35
+        case .disk:     return 35
+        case .network:  return 56
+        case .uptime:   return 40
+        case .power:    return preferences.showMenuBarPowerChart ? 73 : 42
+        case .cpuTemp:  return preferences.showMenuBarTempChart ? 73 : 42
+        case .fanSpeed: return preferences.showMenuBarFanChart ? 73 : 42
+        case .battery:  return 42
+        }
+    }
+
+    /// Estimated total menu bar item width for the enabled stats, including padding and dividers.
+    static func estimatedWidth(preferences: PreferencesManager) -> CGFloat {
+        let enabled = preferences.menuBarStatOrder.filter { stat in
+            switch stat {
+            case .cpu:      return preferences.showMenuBarCPU
+            case .memory:   return preferences.showMenuBarMemory
+            case .disk:     return preferences.showMenuBarDisk
+            case .network:  return preferences.showMenuBarNetwork
+            case .uptime:   return preferences.showMenuBarUptime
+            case .power:    return preferences.showMenuBarPower
+            case .cpuTemp:  return preferences.showMenuBarCPUTemp
+            case .fanSpeed: return preferences.showMenuBarFanSpeed
+            case .battery:  return preferences.showMenuBarBattery
+            }
+        }
+        let slots = enabled.reduce(CGFloat(0)) { $0 + slotWidth($1, preferences: preferences) + 4 }
+        return slots + CGFloat(max(enabled.count - 1, 0))
+    }
     private let compactSpacing: CGFloat = -3 // Reduced from -4 to -3
     
     var body: some View {
@@ -25,7 +72,7 @@ struct MenuBarIconView: View {
                     .font(compactFont)
             }
         }
-        .foregroundStyle(.white)
+        .foregroundStyle(neutral)
         .frame(height: 22)
         .fixedSize(horizontal: true, vertical: false)
         .monospacedDigit()
@@ -90,7 +137,7 @@ struct MenuBarIconView: View {
     @ViewBuilder
     private func statDivider() -> some View {
         Rectangle()
-            .fill(Color.white.opacity(0.25))
+            .fill(neutral.opacity(0.25))
             .frame(width: 1, height: 14)
     }
 
@@ -101,7 +148,7 @@ struct MenuBarIconView: View {
     @ViewBuilder
     private func sparklineBackdrop() -> some View {
         RoundedRectangle(cornerRadius: 3)
-            .fill(Color.black.opacity(0.35))
+            .fill(isLightBar ? Color.black.opacity(0.08) : Color.black.opacity(0.35))
     }
     
     private func formatCompactUptime(_ uptime: TimeInterval) -> String {
@@ -134,7 +181,7 @@ struct MenuBarIconView: View {
                 .minimumScaleFactor(0.8)
                 .lineLimit(1)
         }
-        .frame(width: 40)
+        .frame(width: Self.slotWidth(.uptime, preferences: preferences))
         .monospacedDigit()
     }
     
@@ -181,7 +228,7 @@ struct MenuBarIconView: View {
                              minSpan: 15)
             }
         }
-        .frame(width: preferences.showMenuBarCPUChart ? 66 : 35)
+        .frame(width: Self.slotWidth(.cpu, preferences: preferences))
         .monospacedDigit()
     }
     
@@ -189,13 +236,13 @@ struct MenuBarIconView: View {
         let usage = systemMonitor.cpuUsage
         switch usage {
         case 0..<30:
-            return .white
+            return neutral
         case 30..<70:
-            return .yellow
+            return warning
         case 70...100:
             return .red
         default:
-            return .white
+            return neutral
         }
     }
     
@@ -216,14 +263,14 @@ struct MenuBarIconView: View {
                              minSpan: 10)
             }
         }
-        .frame(width: preferences.showMenuBarMemChart ? 66 : 35)
+        .frame(width: Self.slotWidth(.memory, preferences: preferences))
         .monospacedDigit()
     }
 
     private func memUsageColor(_ pct: Double) -> Color {
         switch pct {
-        case 0..<60: return .white
-        case 60..<85: return .yellow
+        case 0..<60: return neutral
+        case 60..<85: return warning
         default:     return .red
         }
     }
@@ -240,14 +287,14 @@ struct MenuBarIconView: View {
                 .font(dataFont)
                 .foregroundStyle(diskUsageColor(used))
         }
-        .frame(width: 35)
+        .frame(width: Self.slotWidth(.disk, preferences: preferences))
         .monospacedDigit()
     }
 
     private func diskUsageColor(_ pct: Double) -> Color {
         switch pct {
-        case 0..<75: return .white
-        case 75..<90: return .yellow
+        case 0..<75: return neutral
+        case 75..<90: return warning
         default:     return .red
         }
     }
@@ -298,7 +345,7 @@ struct MenuBarIconView: View {
                              minSpan: 10)
             }
         }
-        .frame(width: preferences.showMenuBarPowerChart ? 73 : 42)
+        .frame(width: Self.slotWidth(.power, preferences: preferences))
         .monospacedDigit()
     }
 
@@ -325,7 +372,7 @@ struct MenuBarIconView: View {
                              minSpan: 8)
             }
         }
-        .frame(width: preferences.showMenuBarTempChart ? 73 : 42)
+        .frame(width: Self.slotWidth(.cpuTemp, preferences: preferences))
         .monospacedDigit()
     }
 
@@ -340,11 +387,11 @@ struct MenuBarIconView: View {
                     .font(dataFont)
             }
             if preferences.showMenuBarFanChart {
-                menuBarChart(data: systemMonitor.fanHistory, color: .cyan,
+                menuBarChart(data: systemMonitor.fanHistory, color: isLightBar ? .teal : .cyan,
                              minSpan: 500)
             }
         }
-        .frame(width: preferences.showMenuBarFanChart ? 73 : 42)
+        .frame(width: Self.slotWidth(.fanSpeed, preferences: preferences))
         .monospacedDigit()
     }
 
@@ -375,7 +422,7 @@ struct MenuBarIconView: View {
                     .foregroundStyle(powerColor(for: watts))
             }
         }
-        .frame(width: 42)
+        .frame(width: Self.slotWidth(.battery, preferences: preferences))
         .monospacedDigit()
     }
 
@@ -383,15 +430,15 @@ struct MenuBarIconView: View {
         switch pct {
         case ..<20:   return .red
         case 20..<40: return .orange
-        default:      return .white
+        default:      return neutral
         }
     }
 
     private func powerColor(for watts: Double) -> Color {
-        systemMonitor.thermalProfile.menuBarPowerColor(watts)
+        adapt(systemMonitor.thermalProfile.menuBarPowerColor(watts))
     }
 
     private func tempColor(for celsius: Double) -> Color {
-        systemMonitor.thermalProfile.menuBarTemperatureColor(celsius)
+        adapt(systemMonitor.thermalProfile.menuBarTemperatureColor(celsius))
     }
 }

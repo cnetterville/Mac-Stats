@@ -30,8 +30,18 @@ class MenuBarImageManager: ObservableObject {
     // Add a flag to temporarily disable updates during tab transitions
     private var updatesDisabled = false
     
+    // Whether the menu bar is currently light; the rendered image uses dark text when true
+    private var isLightMenuBar = false
+
     // Default initializer for deferred setup
     init() {}
+
+    func setMenuBarAppearance(isLight: Bool) {
+        guard isLight != isLightMenuBar else { return }
+        isLightMenuBar = isLight
+        cachedImageData = nil
+        forceImageUpdate()
+    }
     
     // Method to set up dependencies after initialization
     func updateDependencies(systemMonitor: SystemMonitor, preferences: PreferencesManager) {
@@ -153,7 +163,7 @@ class MenuBarImageManager: ObservableObject {
             guard let self = self, !self.updatesDisabled else { return }
             
             await MainActor.run {
-                let view = MenuBarIconView()
+                let view = MenuBarIconView(isLightBar: self.isLightMenuBar)
                     .environment(systemMonitor)
                     .environmentObject(preferences)
                     .environmentObject(ExternalIPManager.shared)

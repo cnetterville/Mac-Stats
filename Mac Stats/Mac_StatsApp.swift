@@ -3858,6 +3858,8 @@ struct MenuBarLabelView: View {
     var statsHistory: StatsHistoryLogger
 
     @State private var cancellables = Set<AnyCancellable>()
+    // Reflects the menu bar's own appearance, which the snapshot can't see.
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         Group {
@@ -3866,6 +3868,9 @@ struct MenuBarLabelView: View {
             } else {
                 Text("...")
             }
+        }
+        .onChange(of: colorScheme, initial: true) { _, newScheme in
+            imageManager.setMenuBarAppearance(isLight: newScheme == .light)
         }
         .onAppear {
             // Initialize dependencies.

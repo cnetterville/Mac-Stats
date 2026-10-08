@@ -102,6 +102,12 @@ struct SettingsView: View {
                         Toggle("  Show Fan Chart", isOn: $preferences.showMenuBarFanChart)
                     }
                     Toggle("Show Battery / Power in Menu Bar", isOn: $preferences.showMenuBarBattery)
+                    if MenuBarIconView.estimatedWidth(preferences: preferences) > 320 {
+                        Label("This many stats may be too wide for the menu bar. On Macs with a notch or many menu bar items, some may be hidden. Try turning off charts or a few stats.",
+                              systemImage: "exclamationmark.triangle.fill")
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                    }
                 }
                 
                 Section("Menu Bar Order") {
