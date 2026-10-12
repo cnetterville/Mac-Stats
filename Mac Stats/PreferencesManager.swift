@@ -56,13 +56,100 @@ enum TemperatureUnit: Int, CaseIterable {
 enum MenuBarChartStyle: Int, CaseIterable {
     case line = 0
     case bars = 1
+    case ring = 2
 
     var name: String {
         switch self {
         case .line: return "Line"
         case .bars: return "Bars"
+        case .ring: return "Ring"
         }
     }
+}
+
+/// How much of the menu bar item is used: every enabled stat, one stat at a
+/// time on a timer, or a single status-tinted gauge icon.
+enum MenuBarDisplayMode: Int, CaseIterable {
+    case all = 0
+    case rotating = 1
+    case compact = 2
+
+    var name: String {
+        switch self {
+        case .all: return "All Stats"
+        case .rotating: return "Rotate"
+        case .compact: return "Icon Only"
+        }
+    }
+}
+
+/// Whether each menu bar stat is captioned with text ("CPU") or an SF Symbol.
+enum MenuBarLabelStyle: Int, CaseIterable {
+    case text = 0
+    case symbols = 1
+
+    var name: String {
+        switch self {
+        case .text: return "Text"
+        case .symbols: return "Symbols"
+        }
+    }
+}
+
+/// Colouring for menu bar values and charts.
+enum MenuBarColorMode: Int, CaseIterable {
+    /// Neutral, turning yellow/red as a stat crosses its thresholds.
+    case status = 0
+    /// Status-coloured values, charts drawn in the system accent colour.
+    case accent = 1
+    /// Everything in the menu bar's own text colour, like system icons.
+    case monochrome = 2
+
+    var name: String {
+        switch self {
+        case .status: return "Status"
+        case .accent: return "Accent"
+        case .monochrome: return "Monochrome"
+        }
+    }
+}
+
+/// The metric tiles on the dropdown's Overview tab.
+enum OverviewTileID: String, CaseIterable, Identifiable, Codable {
+    case cpu, memory, disk, download, upload, power, battery, cpuTemp, fan, uptime
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .cpu: return "CPU"
+        case .memory: return "Memory"
+        case .disk: return "Disk"
+        case .download: return "Download"
+        case .upload: return "Upload"
+        case .power: return "Power"
+        case .battery: return "Battery"
+        case .cpuTemp: return "CPU Temp"
+        case .fan: return "Fan Speed"
+        case .uptime: return "Uptime"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .cpu: return "cpu.fill"
+        case .memory: return "memorychip.fill"
+        case .disk: return "internaldrive.fill"
+        case .download: return "arrow.down"
+        case .upload: return "arrow.up"
+        case .power: return "bolt.fill"
+        case .battery: return "battery.100"
+        case .cpuTemp: return "thermometer.medium"
+        case .fan: return "fanblades.fill"
+        case .uptime: return "clock"
+        }
+    }
+
+    static let defaultEnabled: [OverviewTileID] = [.cpu, .memory, .disk, .download, .power, .battery]
 }
 
 enum MenuBarStatID: String, CaseIterable, Identifiable, Codable {
@@ -114,6 +201,15 @@ class PreferencesManager: ObservableObject {
         case showMenuBarTempChart = "showMenuBarTempChart"
         case showMenuBarFanChart = "showMenuBarFanChart"
         case menuBarChartStyle = "menuBarChartStyle"
+        case menuBarDisplayMode = "menuBarDisplayMode"
+        case menuBarLabelStyle = "menuBarLabelStyle"
+        case menuBarColorMode = "menuBarColorMode"
+        case menuBarRotationInterval = "menuBarRotationInterval"
+        case overviewTileOrder = "overviewTileOrder"
+        case overviewEnabledTiles = "overviewEnabledTiles"
+        case showOverviewTimeMachine = "showOverviewTimeMachine"
+        case showOverviewTopProcesses = "showOverviewTopProcesses"
+        case showOverviewSystem = "showOverviewSystem"
         case updateInterval = "updateInterval"
         case powerUpdateInterval = "powerUpdateInterval"
         case launchAtStartup = "launchAtStartup"
@@ -156,6 +252,16 @@ class PreferencesManager: ObservableObject {
     @Published var showMenuBarTempChart: Bool = false
     @Published var showMenuBarFanChart: Bool = false
     @Published var menuBarChartStyle: MenuBarChartStyle = .bars
+    @Published var menuBarDisplayMode: MenuBarDisplayMode = .all
+    @Published var menuBarLabelStyle: MenuBarLabelStyle = .text
+    @Published var menuBarColorMode: MenuBarColorMode = .status
+    @Published var menuBarRotationInterval: TimeInterval = 5.0
+    // Dropdown Overview tab layout
+    @Published var overviewTileOrder: [OverviewTileID] = OverviewTileID.allCases
+    @Published var overviewEnabledTiles: Set<OverviewTileID> = Set(OverviewTileID.defaultEnabled)
+    @Published var showOverviewTimeMachine: Bool = true
+    @Published var showOverviewTopProcesses: Bool = true
+    @Published var showOverviewSystem: Bool = true
     @Published var updateInterval: TimeInterval = 3.0  // Increased from 2 to 3 seconds for menubar app
     @Published var powerUpdateInterval: TimeInterval = 60.0  // Increased from 30 to 60 seconds - reduces macmon calls
     @Published var launchAtStartup: Bool = false
@@ -251,6 +357,17 @@ class PreferencesManager: ObservableObject {
         UserDefaults.standard.set(showMenuBarTempChart, forKey: Keys.showMenuBarTempChart.rawValue)
         UserDefaults.standard.set(showMenuBarFanChart, forKey: Keys.showMenuBarFanChart.rawValue)
         UserDefaults.standard.set(menuBarChartStyle.rawValue, forKey: Keys.menuBarChartStyle.rawValue)
+        UserDefaults.standard.set(menuBarDisplayMode.rawValue, forKey: Keys.menuBarDisplayMode.rawValue)
+        UserDefaults.standard.set(menuBarLabelStyle.rawValue, forKey: Keys.menuBarLabelStyle.rawValue)
+        UserDefaults.standard.set(menuBarColorMode.rawValue, forKey: Keys.menuBarColorMode.rawValue)
+        UserDefaults.standard.set(menuBarRotationInterval, forKey: Keys.menuBarRotationInterval.rawValue)
+        if let data = try? JSONEncoder().encode(overviewTileOrder) {
+            UserDefaults.standard.set(data, forKey: Keys.overviewTileOrder.rawValue)
+        }
+        UserDefaults.standard.set(overviewEnabledTiles.map(\.rawValue), forKey: Keys.overviewEnabledTiles.rawValue)
+        UserDefaults.standard.set(showOverviewTimeMachine, forKey: Keys.showOverviewTimeMachine.rawValue)
+        UserDefaults.standard.set(showOverviewTopProcesses, forKey: Keys.showOverviewTopProcesses.rawValue)
+        UserDefaults.standard.set(showOverviewSystem, forKey: Keys.showOverviewSystem.rawValue)
         UserDefaults.standard.set(updateInterval, forKey: Keys.updateInterval.rawValue)
         UserDefaults.standard.set(powerUpdateInterval, forKey: Keys.powerUpdateInterval.rawValue)
         UserDefaults.standard.set(launchAtStartup, forKey: Keys.launchAtStartup.rawValue)
@@ -309,6 +426,21 @@ class PreferencesManager: ObservableObject {
         showMenuBarTempChart = UserDefaults.standard.object(forKey: Keys.showMenuBarTempChart.rawValue) as? Bool ?? false
         showMenuBarFanChart = UserDefaults.standard.object(forKey: Keys.showMenuBarFanChart.rawValue) as? Bool ?? false
         menuBarChartStyle = (UserDefaults.standard.object(forKey: Keys.menuBarChartStyle.rawValue) as? Int).flatMap(MenuBarChartStyle.init(rawValue:)) ?? .bars
+        menuBarDisplayMode = MenuBarDisplayMode(rawValue: UserDefaults.standard.integer(forKey: Keys.menuBarDisplayMode.rawValue)) ?? .all
+        menuBarLabelStyle = MenuBarLabelStyle(rawValue: UserDefaults.standard.integer(forKey: Keys.menuBarLabelStyle.rawValue)) ?? .text
+        menuBarColorMode = MenuBarColorMode(rawValue: UserDefaults.standard.integer(forKey: Keys.menuBarColorMode.rawValue)) ?? .status
+        menuBarRotationInterval = UserDefaults.standard.double(forKey: Keys.menuBarRotationInterval.rawValue) != 0 ? UserDefaults.standard.double(forKey: Keys.menuBarRotationInterval.rawValue) : 5.0
+        if let data = UserDefaults.standard.data(forKey: Keys.overviewTileOrder.rawValue),
+           var order = try? JSONDecoder().decode([OverviewTileID].self, from: data) {
+            for tile in OverviewTileID.allCases where !order.contains(tile) { order.append(tile) }
+            overviewTileOrder = order
+        }
+        if let raw = UserDefaults.standard.stringArray(forKey: Keys.overviewEnabledTiles.rawValue) {
+            overviewEnabledTiles = Set(raw.compactMap(OverviewTileID.init(rawValue:)))
+        }
+        showOverviewTimeMachine = UserDefaults.standard.object(forKey: Keys.showOverviewTimeMachine.rawValue) as? Bool ?? true
+        showOverviewTopProcesses = UserDefaults.standard.object(forKey: Keys.showOverviewTopProcesses.rawValue) as? Bool ?? true
+        showOverviewSystem = UserDefaults.standard.object(forKey: Keys.showOverviewSystem.rawValue) as? Bool ?? true
         updateInterval = UserDefaults.standard.double(forKey: Keys.updateInterval.rawValue) != 0 ? UserDefaults.standard.double(forKey: Keys.updateInterval.rawValue) : 3.0  // Default 3 seconds
         powerUpdateInterval = UserDefaults.standard.double(forKey: Keys.powerUpdateInterval.rawValue) != 0 ? UserDefaults.standard.double(forKey: Keys.powerUpdateInterval.rawValue) : 60.0  // Default 60 seconds
         launchAtStartup = UserDefaults.standard.bool(forKey: Keys.launchAtStartup.rawValue)
@@ -363,7 +495,20 @@ class PreferencesManager: ObservableObject {
             $showMenuBarPowerChart.map { _ in () }.eraseToAnyPublisher(),
             $showMenuBarTempChart.map { _ in () }.eraseToAnyPublisher(),
             $showMenuBarFanChart.map { _ in () }.eraseToAnyPublisher(),
-            $menuBarChartStyle.map { _ in () }.eraseToAnyPublisher()
+            $menuBarChartStyle.map { _ in () }.eraseToAnyPublisher(),
+            $menuBarDisplayMode.map { _ in () }.eraseToAnyPublisher(),
+            $menuBarLabelStyle.map { _ in () }.eraseToAnyPublisher(),
+            $menuBarColorMode.map { _ in () }.eraseToAnyPublisher(),
+            $menuBarRotationInterval.map { _ in () }.eraseToAnyPublisher()
+        ])
+
+        // Dropdown Overview layout
+        let overviewPublishers = Publishers.MergeMany([
+            $overviewTileOrder.map { _ in () }.eraseToAnyPublisher(),
+            $overviewEnabledTiles.map { _ in () }.eraseToAnyPublisher(),
+            $showOverviewTimeMachine.map { _ in () }.eraseToAnyPublisher(),
+            $showOverviewTopProcesses.map { _ in () }.eraseToAnyPublisher(),
+            $showOverviewSystem.map { _ in () }.eraseToAnyPublisher()
         ])
         
         // Group 3: Update intervals and startup
@@ -412,6 +557,7 @@ class PreferencesManager: ObservableObject {
         // Combine all groups
         Publishers.MergeMany([
             menuBarPublishers.eraseToAnyPublisher(),
+            overviewPublishers.eraseToAnyPublisher(),
             systemPublishers.eraseToAnyPublisher(),
             networkPublishers.eraseToAnyPublisher(),
             uiPublishers.eraseToAnyPublisher(),

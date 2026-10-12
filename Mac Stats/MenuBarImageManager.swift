@@ -33,6 +33,11 @@ class MenuBarImageManager: ObservableObject {
     // Whether the menu bar is currently light; the rendered image uses dark text when true
     private var isLightMenuBar = false
 
+    // In "Rotate" display mode, which stat is showing and the timer that advances it
+    private var rotationIndex = 0
+    private var rotationTimer: Timer?
+    private var rotationTimerInterval: TimeInterval?
+
     // Default initializer for deferred setup
     init() {}
 
@@ -64,11 +69,15 @@ class MenuBarImageManager: ObservableObject {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
                 // Only schedule updates if not disabled
-                guard let self = self, !self.updatesDisabled else { return }
+                guard let self = self else { return }
+                self.configureRotationTimer()
+                guard !self.updatesDisabled else { return }
                 self.scheduleDelayedUpdate()
             }
             .store(in: &cancellables)
-            
+
+        configureRotationTimer()
+
         ExternalIPManager.shared.objectWillChange
             .debounce(for: .milliseconds(300), scheduler: DispatchQueue.main)
             .receive(on: DispatchQueue.main)
@@ -80,6 +89,27 @@ class MenuBarImageManager: ObservableObject {
             .store(in: &cancellables)
     }
     
+    /// Runs the rotation timer only while the "Rotate" display mode is on, and
+    /// restarts it when the interval changes.
+    private func configureRotationTimer() {
+        guard let preferences, preferences.menuBarDisplayMode == .rotating else {
+            rotationTimer?.invalidate()
+            rotationTimer = nil
+            rotationTimerInterval = nil
+            return
+        }
+        let interval = preferences.menuBarRotationInterval
+        guard rotationTimer == nil || rotationTimerInterval != interval else { return }
+        rotationTimer?.invalidate()
+        rotationTimerInterval = interval
+        rotationTimer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in
+            guard let self else { return }
+            // Wraps in MenuBarIconView against the number of visible stats.
+            self.rotationIndex &+= 1
+            self.forceImageUpdate()
+        }
+    }
+
     // Temporarily disable updates (useful during tab transitions)
     func temporarilyDisableUpdates() {
         updatesDisabled = true
@@ -163,7 +193,7 @@ class MenuBarImageManager: ObservableObject {
             guard let self = self, !self.updatesDisabled else { return }
             
             await MainActor.run {
-                let view = MenuBarIconView(isLightBar: self.isLightMenuBar)
+                let view = MenuBarIconView(isLightBar: self.isLightMenuBar, rotationIndex: self.rotationIndex)
                     .environment(systemMonitor)
                     .environmentObject(preferences)
                     .environmentObject(ExternalIPManager.shared)
@@ -195,5 +225,6 @@ class MenuBarImageManager: ObservableObject {
     
     deinit {
         updateTimer?.invalidate()
+        rotationTimer?.invalidate()
     }
 }

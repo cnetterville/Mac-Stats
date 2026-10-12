@@ -5,7 +5,7 @@
 //  Shared design tokens for the menu bar dropdown: corner radii, spacing,
 //  type sizes, and the one card background. Style rules:
 //   - Cards use the system quaternary fill; glass is reserved for
-//     the tab selector (see MenuBarDropdownView).
+//     controls: the tab selector and footer actions (see MenuBarDropdownView).
 //   - Saturated green/orange/red mean status. Identity colors (e.g. network)
 //     use hues that never appear in the status scale.
 //   - Icons are flat fills, not gradients; no drop shadows on content.

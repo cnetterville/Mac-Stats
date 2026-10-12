@@ -71,13 +71,51 @@ struct SettingsView: View {
                     }
                 }
 
-                Section("Menu Bar Icon") {
+                Section("Menu Bar Style") {
+                    Picker("Display", selection: $preferences.menuBarDisplayMode) {
+                        ForEach(MenuBarDisplayMode.allCases, id: \.self) { mode in
+                            Text(mode.name).tag(mode)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    switch preferences.menuBarDisplayMode {
+                    case .all:
+                        EmptyView()
+                    case .rotating:
+                        Picker("Rotate Every", selection: $preferences.menuBarRotationInterval) {
+                            Text("3 seconds").tag(3.0)
+                            Text("5 seconds").tag(5.0)
+                            Text("10 seconds").tag(10.0)
+                        }
+                        Text("Shows one of the stats below at a time, which saves room on Macs with a notch.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    case .compact:
+                        Text("Shows a single gauge. The needle follows CPU load, and it turns yellow or red when CPU, memory, disk, temperature, or battery needs attention.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Picker("Labels", selection: $preferences.menuBarLabelStyle) {
+                        ForEach(MenuBarLabelStyle.allCases, id: \.self) { style in
+                            Text(style.name).tag(style)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    Picker("Colors", selection: $preferences.menuBarColorMode) {
+                        ForEach(MenuBarColorMode.allCases, id: \.self) { mode in
+                            Text(mode.name).tag(mode)
+                        }
+                    }
+                    .pickerStyle(.segmented)
                     Picker("Chart Style", selection: $preferences.menuBarChartStyle) {
                         ForEach(MenuBarChartStyle.allCases, id: \.self) { style in
                             Text(style.name).tag(style)
                         }
                     }
                     .pickerStyle(.segmented)
+                }
+
+                Section("Menu Bar Stats") {
                     Toggle("Show CPU in Menu Bar", isOn: $preferences.showMenuBarCPU)
                     if preferences.showMenuBarCPU {
                         Toggle("  Show CPU Chart", isOn: $preferences.showMenuBarCPUChart)
@@ -128,6 +166,26 @@ struct SettingsView: View {
                         }
                     }
                     .frame(height: 220)
+                }
+
+                Section("Dropdown Overview") {
+                    Text("Choose the tiles on the Overview tab and drag to reorder them. On Macs without a battery, the Battery tile shows CPU temperature instead.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    List {
+                        ForEach(preferences.overviewTileOrder) { tile in
+                            Toggle(isOn: overviewTileBinding(tile)) {
+                                Label(tile.label, systemImage: tile.icon)
+                            }
+                        }
+                        .onMove { from, to in
+                            preferences.overviewTileOrder.move(fromOffsets: from, toOffset: to)
+                        }
+                    }
+                    .frame(height: 260)
+                    Toggle("Show Time Machine", isOn: $preferences.showOverviewTimeMachine)
+                    Toggle("Show Top Processes", isOn: $preferences.showOverviewTopProcesses)
+                    Toggle("Show System Details", isOn: $preferences.showOverviewSystem)
                 }
 
                 Section("Update Interval") {
@@ -210,6 +268,19 @@ struct SettingsView: View {
         }
         .padding()
         .frame(minWidth: 400, minHeight: 300)
+    }
+
+    private func overviewTileBinding(_ tile: OverviewTileID) -> Binding<Bool> {
+        Binding(
+            get: { preferences.overviewEnabledTiles.contains(tile) },
+            set: { isOn in
+                if isOn {
+                    preferences.overviewEnabledTiles.insert(tile)
+                } else {
+                    preferences.overviewEnabledTiles.remove(tile)
+                }
+            }
+        )
     }
 }
 

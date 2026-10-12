@@ -30,6 +30,7 @@ struct Mac_StatsApp: App {
                 .environmentObject(preferences)
                 .environmentObject(ExternalIPManager.shared)
                 .environmentObject(wifiManager)
+                .environment(statsHistory)
                 .onAppear { systemMonitor.viewerDidAppear() }
                 .onDisappear { systemMonitor.viewerDidDisappear() }
         } label: {
@@ -166,6 +167,12 @@ struct MenuBarDropdownView: View {
     @State private var storageExtras = StorageExtrasMonitor()
     @State private var bluetoothBatteries = BluetoothBatteryMonitor()
     @State private var systemDetails = SystemDetailsMonitor()
+    /// Natural height of the selected tab's content, measured inside the scroll view.
+    @State private var contentHeight: CGFloat = 0
+
+    /// The scroll area never grows past this, keeping the whole dropdown at most ~620pt tall.
+    private static let maxScrollHeight: CGFloat = 520
+    private static let minScrollHeight: CGFloat = 160
 
     enum MonitorTab: String, CaseIterable {
         case overview = "Overview"
@@ -231,19 +238,22 @@ struct MenuBarDropdownView: View {
                     }
                 }
                 .animation(.easeInOut(duration: 0.18), value: selectedTab)
+                .onGeometryChange(for: CGFloat.self) { proxy in
+                    proxy.size.height.rounded(.up)
+                } action: { height in
+                    contentHeight = height
+                }
             }
             .scrollBounceBehavior(.basedOnSize)
+            // ScrollView has no ideal height of its own (min/max frames here made every
+            // tab collapse to the minimum), so give it the measured content height.
+            .frame(height: scrollHeight)
 
             Divider()
 
             footer
         }
-        // Reverted: tried .frame(minHeight:maxHeight:) here to let height follow
-        // each tab's content, but SwiftUI's ScrollView doesn't report an ideal
-        // height up through MenuBarExtra's .window presentation — every tab
-        // collapsed to the 320pt floor instead of sizing to its own content.
-        // Back to the known-good fixed size.
-        .frame(width: 350, height: 620)
+        .frame(width: 350)
         .background(.thickMaterial)
         .onAppear {
             bluetoothBatteries.preferences = preferences
@@ -337,6 +347,10 @@ struct MenuBarDropdownView: View {
                     NSApplication.shared.terminate(nil)
                 }
             }
+            .padding(2)
+            // The actions are controls, so they float on one glass capsule, like a toolbar group.
+            // Cards stay flat material (see Theme.swift); this sits on the flat window background.
+            .glassEffect(.regular, in: Capsule())
         }
         .padding(.horizontal, Theme.Spacing.md)
         .padding(.vertical, Theme.Spacing.sm)
@@ -374,6 +388,12 @@ struct MenuBarDropdownView: View {
     }
 
     // MARK: - Helpers
+
+    /// Content height clamped to the allowed range; the full height until the first measurement.
+    private var scrollHeight: CGFloat {
+        guard contentHeight > 0 else { return Self.maxScrollHeight }
+        return min(max(contentHeight, Self.minScrollHeight), Self.maxScrollHeight)
+    }
 
     private func formatUptime(_ uptime: TimeInterval) -> String {
         let t = Int(uptime)
@@ -453,10 +473,10 @@ private struct FooterIconButton: View {
                 .foregroundStyle(isHovering ? hoverTint : Color.secondary)
                 .frame(width: 28, height: 28)
                 .background(
-                    RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
+                    Circle()
                         .fill(hoverTint.opacity(isHovering ? 0.12 : 0))
                 )
-                .contentShape(RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous))
+                .contentShape(Circle())
         }
         .buttonStyle(.plain)
         .help(help)
@@ -567,8 +587,9 @@ struct CPUSectionView: View {
                     }
 
                     if !systemMonitor.cpuHistory.isEmpty {
-                        CPUSparklineView(data: systemMonitor.cpuHistory)
-                            .frame(height: 50)
+                        ExpandableHistoryChart(metric: .cpu, color: .blue) {
+                            CPUSparklineView(data: systemMonitor.cpuHistory)
+                        }
                     } else {
                         RoundedRectangle(cornerRadius: Theme.Radius.control)
                             .fill(Color.blue.opacity(0.1))
@@ -1151,8 +1172,9 @@ struct MemorySectionView: View {
                             .foregroundStyle(.secondary.opacity(0.7))
                     }
                     if !systemMonitor.memoryHistory.isEmpty {
-                        MemorySparklineView(data: systemMonitor.memoryHistory)
-                            .frame(height: 50)
+                        ExpandableHistoryChart(metric: .memory, color: .purple) {
+                            MemorySparklineView(data: systemMonitor.memoryHistory)
+                        }
                     } else {
                         RoundedRectangle(cornerRadius: Theme.Radius.control)
                             .fill(Color.purple.opacity(0.1))
@@ -2725,9 +2747,10 @@ struct PowerSectionView: View {
                         .foregroundStyle(.secondary.opacity(0.7))
                 }
                 if !systemMonitor.powerHistory.isEmpty {
-                    PowerSparklineView(data: systemMonitor.powerHistory,
-                                       maxWatts: systemMonitor.thermalProfile.powerRed)
-                        .frame(height: 50)
+                    ExpandableHistoryChart(metric: .power, color: .orange) {
+                        PowerSparklineView(data: systemMonitor.powerHistory,
+                                           maxWatts: systemMonitor.thermalProfile.powerRed)
+                    }
                 } else {
                     RoundedRectangle(cornerRadius: Theme.Radius.control)
                         .fill(Color.yellow.opacity(0.1))
@@ -3145,41 +3168,20 @@ struct OverviewSectionView: View {
             .padding(.horizontal, Theme.Spacing.lg)
             .padding(.top, Theme.Spacing.lg)
 
-            // Metrics grid — 3 columns, dynamic colors
-            let battery = systemMonitor.batteryInfo
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-                overviewMetric(icon: "cpu.fill", label: "CPU",
-                               value: "\(Int(systemMonitor.cpuUsage))%",
-                               color: cpuColor(systemMonitor.cpuUsage))
-                overviewMetric(icon: "memorychip.fill", label: "Memory",
-                               value: "\(Int(memPercent))%",
-                               color: memColor(memPercent))
-                overviewMetric(icon: "internaldrive.fill", label: "Disk",
-                               value: "\(Int(diskPercent))%",
-                               color: diskColor(diskPercent))
-                overviewMetric(icon: "arrow.down", label: "Download",
-                               value: downloadString(),
-                               color: Theme.Identity.network)
-                overviewMetric(icon: "bolt.fill", label: "Power",
-                               value: "\(Int(totalWatts))W",
-                               color: systemMonitor.thermalProfile.powerColor(totalWatts))
-                if battery.present {
-                    let pct = battery.chargeLevel
-                    overviewMetric(icon: battery.isCharging ? "bolt.fill" : "battery.100",
-                                   label: "Battery",
-                                   value: "\(Int(pct))%",
-                                   color: pct < 20 ? .red : pct < 40 ? .orange : .green)
-                } else {
-                    overviewMetric(icon: "thermometer.medium", label: "CPU Temp",
-                                   value: formatTemp(systemMonitor.cpuTemperature),
-                                   color: systemMonitor.thermalProfile.temperatureColor(systemMonitor.cpuTemperature))
+            // Metrics grid — 3 columns, tiles and order chosen in Settings
+            let tiles = visibleTiles
+            if !tiles.isEmpty {
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+                    ForEach(tiles) { tile in
+                        overviewTile(tile)
+                    }
                 }
+                .padding(.horizontal, Theme.Spacing.lg)
+                .padding(.top, Theme.Spacing.md)
             }
-            .padding(.horizontal, Theme.Spacing.lg)
-            .padding(.top, Theme.Spacing.md)
 
             // Time Machine card (if configured)
-            if systemMonitor.timeMachineInfo.isConfigured {
+            if preferences.showOverviewTimeMachine && systemMonitor.timeMachineInfo.isConfigured {
                 HStack(spacing: 12) {
                     Image(systemName: systemMonitor.timeMachineInfo.isBackingUp
                           ? "arrow.clockwise.circle.fill" : "clock.arrow.circlepath")
@@ -3214,7 +3216,7 @@ struct OverviewSectionView: View {
             }
 
             // Top processes summary
-            if !systemMonitor.topProcesses.isEmpty {
+            if preferences.showOverviewTopProcesses && !systemMonitor.topProcesses.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
                         Text("Top Processes")
@@ -3239,59 +3241,135 @@ struct OverviewSectionView: View {
             }
 
             // System details — hostname, serial, build, displays
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Image(systemName: "info.circle.fill")
-                        .font(.system(size: Theme.FontSize.label))
-                        .foregroundStyle(.secondary)
-                    Text("System")
-                        .font(.system(size: Theme.FontSize.body, weight: .semibold))
-                    Spacer()
-                }
+            if preferences.showOverviewSystem {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Image(systemName: "info.circle.fill")
+                            .font(.system(size: Theme.FontSize.label))
+                            .foregroundStyle(.secondary)
+                        Text("System")
+                            .font(.system(size: Theme.FontSize.body, weight: .semibold))
+                        Spacer()
+                    }
 
-                HStack {
-                    Text("Hostname")
-                        .font(.system(size: Theme.FontSize.caption))
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    Text(systemDetails.hostname.isEmpty ? "Loading..." : systemDetails.hostname)
-                        .font(.system(size: Theme.FontSize.caption, weight: .medium))
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                }
-                // Serial Number and Build were dropped from this quick-glance card —
-                // they're static values that never change between glances, and they
-                // were adding scroll length to the tab you land on by default. Both
-                // are still available in the main window (TabbedStatsView's System tab).
+                    HStack {
+                        Text("Hostname")
+                            .font(.system(size: Theme.FontSize.caption))
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Text(systemDetails.hostname.isEmpty ? "Loading..." : systemDetails.hostname)
+                            .font(.system(size: Theme.FontSize.caption, weight: .medium))
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                    }
+                    // Serial Number and Build were dropped from this quick-glance card —
+                    // they're static values that never change between glances, and they
+                    // were adding scroll length to the tab you land on by default. Both
+                    // are still available in the main window (TabbedStatsView's System tab).
 
-                if !systemDetails.displays.isEmpty {
-                    Divider().opacity(0.3)
-                    ForEach(systemDetails.displays) { display in
-                        HStack {
-                            Image(systemName: display.isBuiltIn ? "laptopcomputer" : "display")
-                                .font(.system(size: Theme.FontSize.caption))
-                                .foregroundStyle(.secondary)
-                            Text(display.name)
-                                .font(.system(size: Theme.FontSize.caption))
-                                .lineLimit(1)
-                            Spacer()
-                            Text("\(display.widthPx)×\(display.heightPx) @ \(Int(display.refreshRateHz.rounded()))Hz")
-                                .font(.system(size: Theme.FontSize.caption, design: .monospaced))
-                                .foregroundStyle(.secondary)
+                    if !systemDetails.displays.isEmpty {
+                        Divider().opacity(0.3)
+                        ForEach(systemDetails.displays) { display in
+                            HStack {
+                                Image(systemName: display.isBuiltIn ? "laptopcomputer" : "display")
+                                    .font(.system(size: Theme.FontSize.caption))
+                                    .foregroundStyle(.secondary)
+                                Text(display.name)
+                                    .font(.system(size: Theme.FontSize.caption))
+                                    .lineLimit(1)
+                                Spacer()
+                                Text("\(display.widthPx)×\(display.heightPx) @ \(Int(display.refreshRateHz.rounded()))Hz")
+                                    .font(.system(size: Theme.FontSize.caption, design: .monospaced))
+                                    .foregroundStyle(.secondary)
+                            }
                         }
                     }
                 }
+                .padding(.horizontal, Theme.Spacing.lg)
+                .padding(.vertical, Theme.Spacing.md)
+                .background(cardBackground)
+                .padding(.horizontal, Theme.Spacing.lg)
+                .padding(.top, Theme.Spacing.md)
             }
-            .padding(.horizontal, Theme.Spacing.lg)
-            .padding(.vertical, Theme.Spacing.md)
-            .background(cardBackground)
-            .padding(.horizontal, Theme.Spacing.lg)
-            .padding(.top, Theme.Spacing.md)
 
             Spacer().frame(height: 16)
         }
         .onAppear { systemDetails.start() }
         .onDisappear { systemDetails.stop() }
+    }
+
+    /// Enabled tiles in the user's order. The Battery tile stands in for CPU Temp
+    /// on Macs without a battery, unless CPU Temp already has its own tile.
+    private var visibleTiles: [OverviewTileID] {
+        let enabled = preferences.overviewEnabledTiles
+        return preferences.overviewTileOrder.filter { tile in
+            guard enabled.contains(tile) else { return false }
+            if tile == .battery && !systemMonitor.batteryInfo.present {
+                return !enabled.contains(.cpuTemp)
+            }
+            if tile == .fan {
+                return !systemMonitor.fanInfo.isEstimate
+            }
+            return true
+        }
+    }
+
+    @ViewBuilder
+    private func overviewTile(_ tile: OverviewTileID) -> some View {
+        switch tile {
+        case .cpu:
+            overviewMetric(icon: tile.icon, label: tile.label,
+                           value: "\(Int(systemMonitor.cpuUsage))%",
+                           color: cpuColor(systemMonitor.cpuUsage))
+        case .memory:
+            overviewMetric(icon: tile.icon, label: tile.label,
+                           value: "\(Int(memPercent))%",
+                           color: memColor(memPercent))
+        case .disk:
+            overviewMetric(icon: tile.icon, label: tile.label,
+                           value: "\(Int(diskPercent))%",
+                           color: diskColor(diskPercent))
+        case .download:
+            overviewMetric(icon: tile.icon, label: tile.label,
+                           value: rateString(systemMonitor.networkUsage.download),
+                           color: Theme.Identity.network)
+        case .upload:
+            overviewMetric(icon: tile.icon, label: tile.label,
+                           value: rateString(systemMonitor.networkUsage.upload),
+                           color: Theme.Identity.network)
+        case .power:
+            overviewMetric(icon: tile.icon, label: tile.label,
+                           value: "\(Int(totalWatts))W",
+                           color: systemMonitor.thermalProfile.powerColor(totalWatts))
+        case .battery:
+            let battery = systemMonitor.batteryInfo
+            if battery.present {
+                let pct = battery.chargeLevel
+                overviewMetric(icon: battery.isCharging ? "bolt.fill" : "battery.100",
+                               label: tile.label,
+                               value: "\(Int(pct))%",
+                               color: pct < 20 ? .red : pct < 40 ? .orange : .green)
+            } else {
+                cpuTempMetric
+            }
+        case .cpuTemp:
+            cpuTempMetric
+        case .fan:
+            let rpm = systemMonitor.fanInfo.rpm
+            overviewMetric(icon: tile.icon, label: tile.label,
+                           value: rpm >= 1000 ? String(format: "%.1fk", rpm / 1000) : "\(Int(rpm))",
+                           color: .teal)
+        case .uptime:
+            overviewMetric(icon: tile.icon, label: tile.label,
+                           value: formatUptime(systemMonitor.systemInfo.uptime),
+                           color: .secondary)
+        }
+    }
+
+    private var cpuTempMetric: some View {
+        overviewMetric(icon: OverviewTileID.cpuTemp.icon, label: OverviewTileID.cpuTemp.label,
+                       value: formatTemp(systemMonitor.cpuTemperature),
+                       color: systemMonitor.thermalProfile.temperatureColor(systemMonitor.cpuTemperature))
     }
 
     @ViewBuilder
@@ -3326,8 +3404,9 @@ struct OverviewSectionView: View {
         return "\(m)m"
     }
 
-    private func downloadString() -> String {
-        let mbps = (systemMonitor.networkUsage.download * 8) / 1_000_000
+    /// Compact megabits-per-second label for a bytes-per-second rate.
+    private func rateString(_ bytesPerSecond: Double) -> String {
+        let mbps = (bytesPerSecond * 8) / 1_000_000
         if mbps >= 1000 { return String(format: "%.1fG", mbps / 1000) }
         if mbps >= 1    { return String(format: "%.0fM", mbps) }
         return String(format: "%.0fK", mbps * 1000)
