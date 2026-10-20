@@ -67,6 +67,20 @@ enum MenuBarChartStyle: Int, CaseIterable {
     }
 }
 
+/// How the dropdown switches between sections: icon tabs across the top, or a
+/// labeled rail down the left side with the window/quit actions at its bottom.
+enum DropdownNavigationStyle: Int, CaseIterable {
+    case topTabs = 0
+    case sidebar = 1
+
+    var name: String {
+        switch self {
+        case .topTabs: return "Top Tabs"
+        case .sidebar: return "Sidebar"
+        }
+    }
+}
+
 /// How much of the menu bar item is used: every enabled stat, one stat at a
 /// time on a timer, or a single status-tinted gauge icon.
 enum MenuBarDisplayMode: Int, CaseIterable {
@@ -205,6 +219,7 @@ class PreferencesManager: ObservableObject {
         case menuBarLabelStyle = "menuBarLabelStyle"
         case menuBarColorMode = "menuBarColorMode"
         case menuBarRotationInterval = "menuBarRotationInterval"
+        case dropdownNavigationStyle = "dropdownNavigationStyle"
         case overviewTileOrder = "overviewTileOrder"
         case overviewEnabledTiles = "overviewEnabledTiles"
         case showOverviewTimeMachine = "showOverviewTimeMachine"
@@ -256,6 +271,7 @@ class PreferencesManager: ObservableObject {
     @Published var menuBarLabelStyle: MenuBarLabelStyle = .text
     @Published var menuBarColorMode: MenuBarColorMode = .status
     @Published var menuBarRotationInterval: TimeInterval = 5.0
+    @Published var dropdownNavigationStyle: DropdownNavigationStyle = .sidebar
     // Dropdown Overview tab layout
     @Published var overviewTileOrder: [OverviewTileID] = OverviewTileID.allCases
     @Published var overviewEnabledTiles: Set<OverviewTileID> = Set(OverviewTileID.defaultEnabled)
@@ -361,6 +377,7 @@ class PreferencesManager: ObservableObject {
         UserDefaults.standard.set(menuBarLabelStyle.rawValue, forKey: Keys.menuBarLabelStyle.rawValue)
         UserDefaults.standard.set(menuBarColorMode.rawValue, forKey: Keys.menuBarColorMode.rawValue)
         UserDefaults.standard.set(menuBarRotationInterval, forKey: Keys.menuBarRotationInterval.rawValue)
+        UserDefaults.standard.set(dropdownNavigationStyle.rawValue, forKey: Keys.dropdownNavigationStyle.rawValue)
         if let data = try? JSONEncoder().encode(overviewTileOrder) {
             UserDefaults.standard.set(data, forKey: Keys.overviewTileOrder.rawValue)
         }
@@ -430,6 +447,7 @@ class PreferencesManager: ObservableObject {
         menuBarLabelStyle = MenuBarLabelStyle(rawValue: UserDefaults.standard.integer(forKey: Keys.menuBarLabelStyle.rawValue)) ?? .text
         menuBarColorMode = MenuBarColorMode(rawValue: UserDefaults.standard.integer(forKey: Keys.menuBarColorMode.rawValue)) ?? .status
         menuBarRotationInterval = UserDefaults.standard.double(forKey: Keys.menuBarRotationInterval.rawValue) != 0 ? UserDefaults.standard.double(forKey: Keys.menuBarRotationInterval.rawValue) : 5.0
+        dropdownNavigationStyle = (UserDefaults.standard.object(forKey: Keys.dropdownNavigationStyle.rawValue) as? Int).flatMap(DropdownNavigationStyle.init(rawValue:)) ?? .sidebar
         if let data = UserDefaults.standard.data(forKey: Keys.overviewTileOrder.rawValue),
            var order = try? JSONDecoder().decode([OverviewTileID].self, from: data) {
             for tile in OverviewTileID.allCases where !order.contains(tile) { order.append(tile) }
@@ -504,6 +522,7 @@ class PreferencesManager: ObservableObject {
 
         // Dropdown Overview layout
         let overviewPublishers = Publishers.MergeMany([
+            $dropdownNavigationStyle.map { _ in () }.eraseToAnyPublisher(),
             $overviewTileOrder.map { _ in () }.eraseToAnyPublisher(),
             $overviewEnabledTiles.map { _ in () }.eraseToAnyPublisher(),
             $showOverviewTimeMachine.map { _ in () }.eraseToAnyPublisher(),

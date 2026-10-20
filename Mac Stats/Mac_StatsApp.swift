@@ -173,6 +173,9 @@ struct MenuBarDropdownView: View {
     /// The scroll area never grows past this, keeping the whole dropdown at most ~620pt tall.
     private static let maxScrollHeight: CGFloat = 520
     private static let minScrollHeight: CGFloat = 160
+    /// Width of the section content; the sidebar style adds the rail beside it.
+    private static let contentWidth: CGFloat = 350
+    private static let railWidth: CGFloat = 64
 
     enum MonitorTab: String, CaseIterable {
         case overview = "Overview"
@@ -203,6 +206,19 @@ struct MenuBarDropdownView: View {
     // MARK: - Body
 
     var body: some View {
+        Group {
+            switch preferences.dropdownNavigationStyle {
+            case .topTabs: topTabsLayout
+            case .sidebar: sidebarLayout
+            }
+        }
+        .background(.thickMaterial)
+        .onAppear {
+            bluetoothBatteries.preferences = preferences
+        }
+    }
+
+    private var topTabsLayout: some View {
         VStack(spacing: 0) {
             tabBar
                 .padding(.horizontal, Theme.Spacing.md)
@@ -211,53 +227,146 @@ struct MenuBarDropdownView: View {
 
             Divider()
 
-            ScrollView(.vertical, showsIndicators: true) {
-                Group {
-                    switch selectedTab {
-                    case .overview:
-                        OverviewSectionView(systemDetails: systemDetails)
-                            .environment(systemMonitor)
-                    case .cpu:
-                        CPUSectionView(openWindow: openWindow, extras: performanceExtras)
-                            .environment(systemMonitor)
-                    case .memory:
-                        MemorySectionView(openWindow: openWindow)
-                            .environment(systemMonitor)
-                    case .network:
-                        NetworkSectionView(openWindow: openWindow)
-                            .environment(systemMonitor)
-                    case .disk:
-                        DiskSectionView(extras: storageExtras)
-                            .environment(systemMonitor)
-                    case .power:
-                        PowerSectionView(extras: performanceExtras, bluetooth: bluetoothBatteries)
-                            .environment(systemMonitor)
-                    case .battery:
-                        BatterySectionView()
-                            .environment(systemMonitor)
-                    }
-                }
-                .animation(.easeInOut(duration: 0.18), value: selectedTab)
-                .onGeometryChange(for: CGFloat.self) { proxy in
-                    proxy.size.height.rounded(.up)
-                } action: { height in
-                    contentHeight = height
-                }
-            }
-            .scrollBounceBehavior(.basedOnSize)
-            // ScrollView has no ideal height of its own (min/max frames here made every
-            // tab collapse to the minimum), so give it the measured content height.
-            .frame(height: scrollHeight)
+            tabContent
 
             Divider()
 
             footer
         }
-        .frame(width: 350)
-        .background(.thickMaterial)
-        .onAppear {
-            bluetoothBatteries.preferences = preferences
+        .frame(width: Self.contentWidth)
+    }
+
+    /// Labeled rail on the left; the content column keeps the top-tabs width so the
+    /// section views lay out exactly the same in both styles.
+    private var sidebarLayout: some View {
+        HStack(spacing: 0) {
+            sidebarRail
+
+            Divider()
+
+            // When the rail is taller than a short tab's content, the content sits at
+            // the top and the dropdown keeps the rail's height instead of shrinking.
+            tabContent
+                .frame(maxHeight: .infinity, alignment: .top)
+                .frame(width: Self.contentWidth)
         }
+    }
+
+    /// The selected tab's section view, scrolled once it outgrows the height cap.
+    private var tabContent: some View {
+        ScrollView(.vertical, showsIndicators: true) {
+            Group {
+                switch selectedTab {
+                case .overview:
+                    OverviewSectionView(systemDetails: systemDetails)
+                        .environment(systemMonitor)
+                case .cpu:
+                    CPUSectionView(openWindow: openWindow, extras: performanceExtras)
+                        .environment(systemMonitor)
+                case .memory:
+                    MemorySectionView(openWindow: openWindow)
+                        .environment(systemMonitor)
+                case .network:
+                    NetworkSectionView(openWindow: openWindow)
+                        .environment(systemMonitor)
+                case .disk:
+                    DiskSectionView(extras: storageExtras)
+                        .environment(systemMonitor)
+                case .power:
+                    PowerSectionView(extras: performanceExtras, bluetooth: bluetoothBatteries)
+                        .environment(systemMonitor)
+                case .battery:
+                    BatterySectionView()
+                        .environment(systemMonitor)
+                }
+            }
+            .animation(.easeInOut(duration: 0.18), value: selectedTab)
+            .onGeometryChange(for: CGFloat.self) { proxy in
+                proxy.size.height.rounded(.up)
+            } action: { height in
+                contentHeight = height
+            }
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        // ScrollView has no ideal height of its own (min/max frames here made every
+        // tab collapse to the minimum), so give it the measured content height.
+        .frame(height: scrollHeight)
+    }
+
+    // MARK: - Sidebar rail
+
+    /// Section buttons (icon over a short name) at the top, window and quit actions
+    /// at the bottom. Only the selected button gets glass, morphing between buttons.
+    private var sidebarRail: some View {
+        VStack(spacing: Theme.Spacing.xs) {
+            GlassEffectContainer(spacing: Theme.Spacing.xs) {
+                VStack(spacing: Theme.Spacing.xs) {
+                    ForEach(visibleTabs, id: \.self) { tab in
+                        railButton(for: tab)
+                    }
+                }
+            }
+
+            Spacer(minLength: Theme.Spacing.md)
+
+            VStack(spacing: 2) {
+                FooterIconButton(systemName: "macwindow", help: "Open Main Window") {
+                    openWindow(id: "main")
+                    dismissMenu()
+                }
+                FooterIconButton(systemName: "chart.xyaxis.line", help: "Open History") {
+                    openWindow(id: "history")
+                    dismissMenu()
+                }
+                FooterIconButton(systemName: "gearshape", help: "Open Settings") {
+                    openWindow(id: "settings")
+                    dismissMenu()
+                }
+                FooterIconButton(systemName: "power", help: "Quit Mac Stats", hoverTint: .red) {
+                    NSApplication.shared.terminate(nil)
+                }
+            }
+            .padding(2)
+            .glassEffect(.regular, in: Capsule())
+        }
+        .padding(.vertical, Theme.Spacing.md)
+        .frame(width: Self.railWidth)
+    }
+
+    private func railButton(for tab: MonitorTab) -> some View {
+        let isSelected = selectedTab == tab
+        return Button {
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.82)) {
+                selectedTab = tab
+            }
+        } label: {
+            VStack(spacing: 3) {
+                ZStack(alignment: .topTrailing) {
+                    Image(systemName: tab.icon)
+                        .font(.system(size: Theme.FontSize.headline + 2, weight: .medium))
+                        .frame(height: 18)
+                    // Same alert as the top tabs: another tab's metric is in its red range.
+                    if hasAlert(tab) && !isSelected {
+                        Circle()
+                            .fill(Color.red)
+                            .frame(width: 6, height: 6)
+                            .offset(x: 5, y: -2)
+                    }
+                }
+                Text(tab.rawValue)
+                    .font(.system(size: Theme.FontSize.caption, weight: .semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+            }
+            .foregroundStyle(isSelected ? Color.primary : Color.secondary)
+            .frame(width: Self.railWidth - Theme.Spacing.sm, height: 44)
+            .modifier(SelectedTabGlass(isSelected: isSelected, namespace: tabHighlightNS))
+            .contentShape(RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .help(tab.rawValue)
+        .accessibilityLabel(tab.rawValue)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     // MARK: - Tab bar
@@ -3106,6 +3215,7 @@ struct PowerSectionView: View {
 // Overview Section - at-a-glance dashboard across all subsystems
 struct OverviewSectionView: View {
     @Environment(SystemMonitor.self) private var systemMonitor
+    @Environment(\.colorScheme) private var colorScheme
     @EnvironmentObject var preferences: PreferencesManager
     let systemDetails: SystemDetailsMonitor
 
@@ -3318,29 +3428,33 @@ struct OverviewSectionView: View {
     private func overviewTile(_ tile: OverviewTileID) -> some View {
         switch tile {
         case .cpu:
-            overviewMetric(icon: tile.icon, label: tile.label,
+            overviewMetric(icon: tile.icon, label: "CPU",
                            value: "\(Int(systemMonitor.cpuUsage))%",
+                           subtitle: "\(ProcessInfo.processInfo.processorCount) cores",
                            color: cpuColor(systemMonitor.cpuUsage))
         case .memory:
             overviewMetric(icon: tile.icon, label: tile.label,
                            value: "\(Int(memPercent))%",
+                           subtitle: String(format: "%.0f / %.0f GB", systemMonitor.memoryUsage.used, systemMonitor.memoryUsage.total),
                            color: memColor(memPercent))
         case .disk:
             overviewMetric(icon: tile.icon, label: tile.label,
                            value: "\(Int(diskPercent))%",
-                           color: diskColor(diskPercent))
+                           subtitle: "\(gbString(systemMonitor.diskUsage.free)) free",
+                           color: Self.mockupPurple)
         case .download:
-            overviewMetric(icon: tile.icon, label: tile.label,
-                           value: rateString(systemMonitor.networkUsage.download),
-                           color: Theme.Identity.network)
+            let rate = networkRate(systemMonitor.networkUsage.download)
+            overviewMetric(icon: tile.icon, label: tile.label, value: rate.value, unit: rate.unit,
+                           subtitle: interfaceName, color: .primary)
         case .upload:
-            overviewMetric(icon: tile.icon, label: tile.label,
-                           value: rateString(systemMonitor.networkUsage.upload),
-                           color: Theme.Identity.network)
+            let rate = networkRate(systemMonitor.networkUsage.upload)
+            overviewMetric(icon: tile.icon, label: tile.label, value: rate.value, unit: rate.unit,
+                           subtitle: interfaceName, color: .primary)
         case .power:
             overviewMetric(icon: tile.icon, label: tile.label,
                            value: "\(Int(totalWatts))W",
-                           color: systemMonitor.thermalProfile.powerColor(totalWatts))
+                           subtitle: systemMonitor.dcInPower > 0 ? "DC in" : "System",
+                           color: Self.mockupYellow)
         case .battery:
             let battery = systemMonitor.batteryInfo
             if battery.present {
@@ -3348,6 +3462,7 @@ struct OverviewSectionView: View {
                 overviewMetric(icon: battery.isCharging ? "bolt.fill" : "battery.100",
                                label: tile.label,
                                value: "\(Int(pct))%",
+                               subtitle: battery.isCharging ? "Charging" : "On battery",
                                color: pct < 20 ? .red : pct < 40 ? .orange : .green)
             } else {
                 cpuTempMetric
@@ -3356,40 +3471,79 @@ struct OverviewSectionView: View {
             cpuTempMetric
         case .fan:
             let rpm = systemMonitor.fanInfo.rpm
-            overviewMetric(icon: tile.icon, label: tile.label,
+            overviewMetric(icon: tile.icon, label: "Fan",
                            value: rpm >= 1000 ? String(format: "%.1fk", rpm / 1000) : "\(Int(rpm))",
-                           color: .teal)
+                           subtitle: "RPM", color: .teal)
         case .uptime:
             overviewMetric(icon: tile.icon, label: tile.label,
                            value: formatUptime(systemMonitor.systemInfo.uptime),
-                           color: .secondary)
+                           subtitle: "Since \(formatBootTime(systemMonitor.systemInfo.bootTime))",
+                           color: .primary)
         }
     }
 
     private var cpuTempMetric: some View {
         overviewMetric(icon: OverviewTileID.cpuTemp.icon, label: OverviewTileID.cpuTemp.label,
                        value: formatTemp(systemMonitor.cpuTemperature),
+                       subtitle: "CPU die",
                        color: systemMonitor.thermalProfile.temperatureColor(systemMonitor.cpuTemperature))
     }
 
-    @ViewBuilder
-    private func overviewMetric(icon: String, label: String, value: String, color: Color) -> some View {
-        VStack(spacing: 6) {
-            Image(systemName: icon)
-                .font(.system(size: 16))
-                .foregroundStyle(color)
-            Text(value)
-                .font(.system(size: Theme.FontSize.headline, weight: .bold, design: .monospaced))
-                .foregroundStyle(color)
-                .minimumScaleFactor(0.8)
-                .lineLimit(1)
-            Text(label)
+    // Fixed identity colors from the layout mockup (mockups/popover-layouts.html).
+    private static let mockupPurple = Color(red: 0xA2 / 255, green: 0x59 / 255, blue: 0xDE / 255)
+    private static let mockupYellow = Color(red: 0xE5 / 255, green: 0xB4 / 255, blue: 0x00 / 255)
+
+    /// Mockup tile: icon + label on top, a large value (optional smaller unit), then a subtitle.
+    private func overviewMetric(icon: String, label: String, value: String, unit: String? = nil,
+                                subtitle: String, color: Color) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 5) {
+                Image(systemName: icon)
+                Text(label)
+                    .lineLimit(1)
+            }
+            .font(.system(size: 10.5, weight: .medium))
+            .foregroundStyle(.secondary)
+
+            HStack(alignment: .firstTextBaseline, spacing: 2) {
+                Text(value)
+                    .font(.system(size: 17, weight: .bold))
+                    .monospacedDigit()
+                    .foregroundStyle(color)
+                if let unit {
+                    Text(unit)
+                        .font(.system(size: Theme.FontSize.caption, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+
+            Text(subtitle)
                 .font(.system(size: Theme.FontSize.caption))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.tertiary)
+                .lineLimit(1)
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, Theme.Spacing.md)
-        .background(cardBackground)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(10)
+        .background(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(colorScheme == .dark ? Color.white.opacity(0.06) : Color.black.opacity(0.045))
+        )
+    }
+
+    private func networkRate(_ bytesPerSecond: Double) -> (value: String, unit: String) {
+        NetworkFormatter.formatNetworkValue(bytesPerSecond,
+                                            unitType: preferences.networkUnit == .bits ? .bits : .bytes,
+                                            autoScale: preferences.autoScaleNetwork)
+    }
+
+    private var interfaceName: String {
+        preferences.selectedNetworkInterface == "All" ? "All interfaces" : preferences.selectedNetworkInterface
+    }
+
+    private func gbString(_ gb: Double) -> String {
+        gb >= 1000 ? String(format: "%.1f TB", gb / 1000) : String(format: "%.0f GB", gb)
     }
 
     private var cardBackground: some View {
@@ -3402,14 +3556,6 @@ struct OverviewSectionView: View {
         if d > 0 { return "\(d)d \(h)h" }
         if h > 0 { return String(format: "%dh %02dm", h, m) }
         return "\(m)m"
-    }
-
-    /// Compact megabits-per-second label for a bytes-per-second rate.
-    private func rateString(_ bytesPerSecond: Double) -> String {
-        let mbps = (bytesPerSecond * 8) / 1_000_000
-        if mbps >= 1000 { return String(format: "%.1fG", mbps / 1000) }
-        if mbps >= 1    { return String(format: "%.0fM", mbps) }
-        return String(format: "%.0fK", mbps * 1000)
     }
 
     private func relativeString(_ date: Date) -> String {

@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mac Stats – Popover Layout Mockups</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --bg-wall: linear-gradient(135deg, #3a6ea5 0%, #6b4c9a 45%, #c0587e 100%);
+    --panel: rgba(246, 246, 248, 0.82);
+    --card: rgba(0, 0, 0, 0.045);
+    --card-strong: rgba(0, 0, 0, 0.07);
+    --stroke: rgba(0, 0, 0, 0.10);
+    --text: #1d1d1f;
+    --text2: rgba(60, 60, 67, 0.72);
+    --text3: rgba(60, 60, 67, 0.45);
+    --accent: #0a84ff;
+    --green: #30b852;
+    --orange: #ff9f0a;
+    --red: #ff453a;
+    --purple: #a259de;
+    --teal: #32ade6;
+    --yellow: #e5b400;
+    --glass: rgba(255, 255, 255, 0.55);
+    --glass-tint: rgba(10, 132, 255, 0.22);
+    --shadow: 0 18px 50px rgba(0,0,0,0.35), 0 0 0 0.5px rgba(0,0,0,0.25);
+    --menubar: rgba(255,255,255,0.35);
+  }
+  body.dark {
+    --panel: rgba(36, 36, 40, 0.80);
+    --card: rgba(255, 255, 255, 0.06);
+    --card-strong: rgba(255, 255, 255, 0.10);
+    --stroke: rgba(255, 255, 255, 0.12);
+    --text: #f5f5f7;
+    --text2: rgba(235, 235, 245, 0.68);
+    --text3: rgba(235, 235, 245, 0.38);
+    --glass: rgba(255, 255, 255, 0.12);
+    --glass-tint: rgba(10, 132, 255, 0.35);
+    --menubar: rgba(0,0,0,0.35);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+    font-size: 12px;
+    color: var(--text);
+    background: var(--bg-wall);
+    background-attachment: fixed;
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+  .menubar {
+    position: sticky; top: 0; z-index: 10;
+    height: 26px; display: flex; align-items: center; gap: 18px;
+    padding: 0 14px; font-size: 13px; font-weight: 500; color: #fff;
+    background: var(--menubar); backdrop-filter: blur(30px) saturate(180%);
+    -webkit-backdrop-filter: blur(30px) saturate(180%);
+  }
+  .menubar .spacer { flex: 1; }
+  .menubar .stats { display: flex; gap: 10px; font: 600 11px ui-monospace, "SF Mono", monospace; }
+  .menubar button {
+    font: inherit; font-size: 11px; color: #fff; background: rgba(255,255,255,0.18);
+    border: 0; border-radius: 6px; padding: 3px 9px; cursor: pointer;
+  }
+  header.page {
+    color: #fff; padding: 26px 32px 6px; max-width: 1700px; margin: 0 auto;
+  }
+  header.page h1 { margin: 0 0 4px; font-size: 26px; font-weight: 700; }
+  header.page p { margin: 0; opacity: 0.85; font-size: 13px; max-width: 900px; line-height: 1.45; }
+
+  .grid {
+    display: flex; flex-wrap: wrap; gap: 36px 34px; align-items: flex-start;
+    padding: 24px 32px 60px; max-width: 1700px; margin: 0 auto;
+  }
+  .option { display: flex; flex-direction: column; gap: 12px; width: min-content; }
+  .option .label { color: #fff; }
+  .option .label h2 { margin: 0; font-size: 15px; font-weight: 700; }
+  .option .label h2 span {
+    display: inline-block; background: rgba(255,255,255,0.22); border-radius: 5px;
+    padding: 1px 7px; margin-right: 6px; font-size: 12px;
+  }
+  .option .label .tag { font-size: 11px; opacity: 0.8; margin-top: 2px; }
+  .notes {
+    color: #fff; font-size: 11.5px; line-height: 1.45; background: rgba(0,0,0,0.22);
+    border-radius: 10px; padding: 10px 12px; width: 100%;
+  }
+  .notes b { font-weight: 600; }
+  .notes ul { margin: 4px 0 0; padding-left: 16px; }
+
+  /* ---------- Panel chrome ---------- */
+  .panel {
+    background: var(--panel);
+    backdrop-filter: blur(40px) saturate(180%);
+    -webkit-backdrop-filter: blur(40px) saturate(180%);
+    border-radius: 12px; box-shadow: var(--shadow); overflow: hidden;
+    display: flex; flex-direction: column;
+  }
+  .divider { height: 0.5px; background: var(--stroke); }
+  .card { background: var(--card); border-radius: 10px; }
+  .muted { color: var(--text2); }
+  .faint { color: var(--text3); }
+  .mono { font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+  .num { font-variant-numeric: tabular-nums; }
+  .glass {
+    background: var(--glass);
+    box-shadow: inset 0 0.5px 0 rgba(255,255,255,0.6), 0 1px 3px rgba(0,0,0,0.12), 0 0 0 0.5px var(--stroke);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  }
+  .glass-tint {
+    background: var(--glass-tint);
+    box-shadow: inset 0 0.5px 0 rgba(255,255,255,0.55), 0 1px 3px rgba(0,0,0,0.15), 0 0 0 0.5px rgba(10,132,255,0.35);
+  }
+  svg.i { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 1.7;
+          stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  svg.i.fill { fill: currentColor; stroke: none; }
+  .bar { height: 5px; border-radius: 3px; background: var(--card-strong); overflow: hidden; }
+  .bar > i { display: block; height: 100%; border-radius: 3px; }
+  .spark { display: block; width: 100%; }
+  button.plain { all: unset; cursor: pointer; }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--red); display: inline-block; }
+
+  /* ---------- Shared footer ---------- */
+  .footer { display: flex; align-items: center; gap: 10px; padding: 8px 12px; }
+  .footer .status { display: flex; gap: 12px; font-size: 11px; color: var(--text2); flex: 1; }
+  .footer .status span { display: inline-flex; align-items: center; gap: 4px; }
+  .capsule { display: flex; gap: 2px; padding: 2px; border-radius: 999px; }
+  .capsule button {
+    all: unset; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
+    color: var(--text2); cursor: pointer;
+  }
+  .capsule button:hover { background: var(--card-strong); color: var(--text); }
+  .capsule button.quit:hover { color: var(--red); }
+
+  /* ---------- A: current ---------- */
+  .A { width: 350px; }
+  .A .tabs { margin: 12px 12px 8px; padding: 3px; border-radius: 12px; background: var(--card-strong);
+             display: flex; gap: 2px; }
+  .A .tabs button { all: unset; cursor: pointer; flex: 1; height: 30px; display: flex; align-items: center;
+                    justify-content: center; gap: 5px; color: var(--text2); border-radius: 8px; position: relative; }
+  .A .tabs button svg { width: 15px; height: 15px; }
+  .A .tabs button .t { display: none; font-weight: 600; font-size: 12px; }
+  .A .tabs button.sel { flex: none; padding: 0 12px; color: var(--text); }
+  .A .tabs button.sel .t { display: inline; }
+  .A .tabs button.sel { background: var(--glass-tint);
+       box-shadow: inset 0 0.5px 0 rgba(255,255,255,0.55), 0 1px 3px rgba(0,0,0,0.15); }
+  .A .tabs .dot { position: absolute; top: 6px; right: calc(50% - 11px); }
+  .A .body { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+  .ident { display: flex; align-items: center; gap: 12px; padding: 12px 16px; }
+  .ident .ic { color: var(--accent); }
+  .ident .ic svg { width: 24px; height: 24px; }
+  .ident .name { font-weight: 600; font-size: 13px; }
+  .ident .r { margin-left: auto; text-align: right; font-size: 11px; line-height: 1.45; }
+  .tiles3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .tile { padding: 10px; display: flex; flex-direction: column; gap: 4px; }
+  .tile .h { display: flex; align-items: center; gap: 5px; font-size: 10.5px; color: var(--text2); font-weight: 500; }
+  .tile .v { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .tile .s { font-size: 10px; color: var(--text3); }
+
+  /* ---------- B: sidebar rail ---------- */
+  .B { width: 430px; flex-direction: row; }
+  .B .rail { width: 56px; padding: 10px 8px; display: flex; flex-direction: column; gap: 4px;
+             border-right: 0.5px solid var(--stroke); align-items: center; }
+  .B .rail button { all: unset; cursor: pointer; width: 40px; height: 40px; border-radius: 10px;
+                    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+                    color: var(--text2); position: relative; font-size: 8.5px; font-weight: 600; }
+  .B .rail button svg { width: 17px; height: 17px; }
+  .B .rail button.sel { color: var(--text); }
+  .B .rail button.sel { background: var(--glass-tint);
+       box-shadow: inset 0 0.5px 0 rgba(255,255,255,0.55), 0 1px 3px rgba(0,0,0,0.15); }
+  .B .rail .dot { position: absolute; top: 6px; right: 7px; }
+  .B .rail .grow { flex: 1; }
+  .B .rail .act { width: 32px; height: 32px; border-radius: 50%; }
+  .B .main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  .B .title { display: flex; align-items: baseline; gap: 8px; padding: 14px 16px 6px; }
+  .B .title h3 { margin: 0; font-size: 17px; font-weight: 700; }
+  .B .content { padding: 6px 16px 16px; display: flex; flex-direction: column; gap: 10px; }
+  .B .hero { display: flex; gap: 14px; align-items: center; padding: 12px; }
+  .ring { width: 78px; height: 78px; flex: none; }
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; font-size: 11px; }
+  .kv dt { color: var(--text2); }
+  .kv dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; font-weight: 500; }
+  .cores { display: grid; grid-template-columns: repeat(12, 1fr); gap: 3px; align-items: end; height: 34px; }
+  .cores i { display: block; border-radius: 2px; }
+  .proc { display: flex; align-items: center; gap: 8px; padding: 4px 0; font-size: 11.5px; }
+  .proc .n { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .proc .p { font-variant-numeric: tabular-nums; font-weight: 600; width: 44px; text-align: right; }
+  .proc .appic { width: 16px; height: 16px; border-radius: 4px; flex: none; }
+
+  /* ---------- C: single scroll / accordion ---------- */
+  .C { width: 340px; }
+  .C .head { display: flex; align-items: center; gap: 10px; padding: 12px 14px 10px; }
+  .C .head .name { font-weight: 600; font-size: 13px; }
+  .C .head .r { margin-left: auto; font-size: 11px; text-align: right; }
+  .C .list { padding: 4px 6px 8px; }
+  .row { border-radius: 8px; }
+  .row > .line { display: grid; grid-template-columns: 18px 60px 1fr 72px 10px; align-items: center; gap: 8px;
+                 padding: 7px 8px; cursor: pointer; border-radius: 8px; }
+  .row > .line:hover { background: var(--card); }
+  .row .nm { font-weight: 600; font-size: 12px; }
+  .row .val { white-space: nowrap; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .row .chev { color: var(--text3); transition: transform .18s; }
+  .row.open .chev { transform: rotate(90deg); }
+  .row .detail { display: none; padding: 2px 10px 10px 34px; }
+  .row.open { background: var(--card); }
+  .row.open .detail { display: block; }
+  .row .detail .kv { margin-top: 6px; }
+  .C .sect { font-size: 10px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase;
+             color: var(--text3); padding: 10px 10px 4px; }
+
+  /* ---------- D: segmented text tabs + header ---------- */
+  .D { width: 380px; }
+  .D .top { padding: 14px 14px 10px; display: flex; flex-direction: column; gap: 10px; }
+  .D .titlebar { display: flex; align-items: center; gap: 8px; }
+  .D .titlebar .name { font-weight: 700; font-size: 14px; }
+  .D .titlebar .sub { font-size: 11px; }
+  .D .titlebar .tools { margin-left: auto; display: flex; gap: 2px; }
+  .D .titlebar .tools button { all: unset; cursor: pointer; width: 24px; height: 24px; border-radius: 6px;
+       display: grid; place-items: center; color: var(--text2); }
+  .D .titlebar .tools button:hover { background: var(--card-strong); color: var(--text); }
+  .seg { display: flex; padding: 2px; border-radius: 8px; background: var(--card-strong); }
+  .seg button { all: unset; cursor: pointer; flex: 1; text-align: center; padding: 4px 0; border-radius: 6px;
+                font-size: 11px; font-weight: 500; color: var(--text2); position: relative; }
+  .seg button.sel { color: var(--text); font-weight: 600; background: var(--panel);
+                    box-shadow: 0 1px 2px rgba(0,0,0,0.18), 0 0 0 0.5px var(--stroke); }
+  body.dark .seg button.sel { background: rgba(255,255,255,0.18); }
+  .seg .dot { position: absolute; top: 3px; right: 6px; width: 5px; height: 5px; }
+  .D .body { padding: 4px 14px 14px; display: flex; flex-direction: column; gap: 10px; }
+  .D .big2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .metric { padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+  .metric .h { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text2); font-weight: 500; }
+  .metric .h .v { margin-left: auto; color: var(--text); font-weight: 700; font-size: 13px; font-variant-numeric: tabular-nums; }
+  .metric .s { font-size: 10px; color: var(--text3); display: flex; justify-content: space-between; }
+
+  /* ---------- E: Control Center modules ---------- */
+  .E { width: 330px; }
+  .E .wrap { padding: 12px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .mod { border-radius: 16px; background: var(--card-strong); padding: 10px 12px; cursor: pointer;
+         display: flex; flex-direction: column; gap: 4px; min-height: 66px; transition: transform .12s; }
+  .mod:hover { transform: scale(1.02); }
+  .mod.w2 { grid-column: span 2; }
+  .mod.w4 { grid-column: span 4; }
+  .mod.h2 { grid-row: span 2; }
+  .mod .h { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600; color: var(--text2); }
+  .mod .h .ib { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; color: #fff; }
+  .mod .h .ib svg { width: 12px; height: 12px; }
+  .mod .v { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+  .mod .v small { font-size: 11px; font-weight: 600; color: var(--text2); }
+  .mod .s { font-size: 10px; color: var(--text3); }
+  .mod.sq { align-items: center; justify-content: center; text-align: center; gap: 2px; min-height: 0; aspect-ratio: 1; padding: 6px; }
+  .mod.sq .v { font-size: 14px; }
+  .E .detailview { display: none; padding: 12px; flex-direction: column; gap: 10px; }
+  .E.drill .wrap { display: none; }
+  .E.drill .detailview { display: flex; }
+  .E .back { display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: 13px; }
+  .E .back button { all: unset; cursor: pointer; width: 26px; height: 26px; border-radius: 50%;
+                    display: grid; place-items: center; }
+</style>
+</head>
+<body>
+
+<div class="menubar">
+  <span></span><span>Finder</span><span style="font-weight:400">File</span><span style="font-weight:400">Edit</span>
+  <span style="font-weight:400">View</span>
+  <span class="spacer"></span>
+  <span class="stats"><span>CPU 23%</span><span>MEM 61%</span><span>↓ 4.2 MB/s</span></span>
+  <button id="themeBtn">Toggle Dark</button>
+  <span style="font-weight:400">Tue Oct 20 9:41</span>
+</div>
+
+<header class="page">
+  <h1>Mac Stats popover: layout options</h1>
+  <p>Mockups only. Sample data, no app code changed. Tabs, rows and tiles are clickable so you can try how
+     each one navigates. <b>A</b> is the current popover for comparison; <b>B–E</b> are alternatives.
+     Each one keeps the glass action capsule and tab alert dots.</p>
+</header>
+
+<div class="grid">
+
+  <!-- ================= A: current ================= -->
+  <section class="option">
+    <div class="label"><h2><span>A</span>Current: icon tabs</h2>
+      <div class="tag">350 pt · expanding glass pill · Overview tiles grid</div></div>
+    <div class="panel A">
+      <div class="tabs" data-tabs>
+        <button class="sel"><svg class="i"><use href="#i-grid"/></svg><span class="t">Overview</span></button>
+        <button><svg class="i"><use href="#i-cpu"/></svg><span class="t">CPU</span></button>
+        <button><svg class="i"><use href="#i-mem"/></svg><span class="t">Memory</span><span class="dot"></span></button>
+        <button><svg class="i"><use href="#i-net"/></svg><span class="t">Network</span></button>
+        <button><svg class="i"><use href="#i-disk"/></svg><span class="t">Disk</span></button>
+        <button><svg class="i"><use href="#i-bolt"/></svg><span class="t">Power</span></button>
+        <button><svg class="i"><use href="#i-batt"/></svg><span class="t">Battery</span></button>
+      </div>
+      <div class="divider"></div>
+      <div class="body">
+        <div class="card ident">
+          <span class="ic"><svg class="i"><use href="#i-desk"/></svg></span>
+          <div><div class="name">Mac Pro</div><div class="muted" style="font-size:11px">Apple M2 Ultra · 24 cores</div></div>
+          <div class="r muted">macOS 27.0<br><span class="mono">12d 4h</span><br><span class="faint">Since Oct 8</span></div>
+        </div>
+        <div class="tiles3">
+          <div class="card tile"><div class="h"><svg class="i"><use href="#i-cpu"/></svg>CPU</div><div class="v" style="color:var(--green)">23%</div><div class="s">24 cores</div></div>
+          <div class="card tile"><div class="h"><svg class="i"><use href="#i-mem"/></svg>Memory</div><div class="v" style="color:var(--red)">88%</div><div class="s">168 / 192 GB</div></div>
+          <div class="card tile"><div class="h"><svg class="i"><use href="#i-disk"/></svg>Disk</div><div class="v" style="color:var(--purple)">54%</div><div class="s">3.6 TB free</div></div>
+          <div class="card tile"><div class="h"><svg class="i"><use href="#i-down"/></svg>Download</div><div class="v">4.2<small class="muted" style="font-size:10px"> MB/s</small></div><div class="s">en0</div></div>
+          <div class="card tile"><div class="h"><svg class="i"><use href="#i-up"/></svg>Upload</div><div class="v">380<small class="muted" style="font-size:10px"> KB/s</small></div><div class="s">en0</div></div>
+          <div class="card tile"><div class="h"><svg class="i"><use href="#i-bolt"/></svg>Power</div><div class="v" style="color:var(--yellow)">142W</div><div class="s">System</div></div>
+        </div>
+        <div class="card" style="padding:10px 14px">
+          <div style="display:flex;justify-content:space-between;margin-bottom:6px"><b style="font-size:11.5px" class="muted">Top Processes</b><span class="faint" style="font-size:10.5px">612 total</span></div>
+          <div class="proc"><span class="appic" style="background:#5ac8fa"></span><span class="n">Xcode</span><span class="p">38.2%</span></div>
+          <div class="proc"><span class="appic" style="background:#ff9500"></span><span class="n">Safari</span><span class="p">12.4%</span></div>
+          <div class="proc"><span class="appic" style="background:#8e8e93"></span><span class="n">WindowServer</span><span class="p">6.1%</span></div>
+        </div>
+      </div>
+      <div class="divider"></div>
+      <div class="footer">
+        <div class="status"><span><svg class="i" style="color:var(--text3);width:12px"><use href="#i-tm"/></svg>2 hr ago</span></div>
+        <div class="capsule glass" data-capsule></div>
+      </div>
+    </div>
+    <div class="notes"><b>Today.</b> Compact and familiar. But 7 icon-only tabs make you guess at names, every
+      metric is a tab away, and the popover height changes with every tab switch.</div>
+  </section>
+
+  <!-- ================= B: sidebar rail ================= -->
+  <section class="option">
+    <div class="label"><h2><span>B</span>Sidebar rail</h2>
+      <div class="tag">430 pt · vertical labeled rail · actions at rail bottom</div></div>
+    <div class="panel B">
+      <div class="rail" data-tabs>
+        <button><svg class="i"><use href="#i-grid"/></svg>All</button>
+        <button class="sel"><svg class="i"><use href="#i-cpu"/></svg>CPU</button>
+        <button><svg class="i"><use href="#i-mem"/></svg>Mem<span class="dot"></span></button>
+        <button><svg class="i"><use href="#i-net"/></svg>Net</button>
+        <button><svg class="i"><use href="#i-disk"/></svg>Disk</button>
+        <button><svg class="i"><use href="#i-bolt"/></svg>Power</button>
+        <span class="grow"></span>
+        <button class="act" title="History"><svg class="i"><use href="#i-chart"/></svg></button>
+        <button class="act" title="Settings"><svg class="i"><use href="#i-gear"/></svg></button>
+        <button class="act" title="Quit"><svg class="i"><use href="#i-power"/></svg></button>
+      </div>
+      <div class="main">
+        <div class="title"><h3>CPU</h3><span class="muted">Apple M2 Ultra · 16P + 8E</span></div>
+        <div class="content">
+          <div class="card hero">
+            <svg class="ring" viewBox="0 0 80 80">
+              <circle cx="40" cy="40" r="33" stroke="var(--card-strong)" stroke-width="8" fill="none"/>
+              <circle cx="40" cy="40" r="33" stroke="var(--green)" stroke-width="8" fill="none" stroke-linecap="round"
+                      stroke-dasharray="207" stroke-dashoffset="159" transform="rotate(-90 40 40)"/>
+              <text x="40" y="44" text-anchor="middle" font-size="19" font-weight="700" fill="var(--green)">23%</text>
+            </svg>
+            <dl class="kv" style="flex:1;margin:0">
+              <dt>User</dt><dd>14.8%</dd>
+              <dt>System</dt><dd>8.2%</dd>
+              <dt>Idle</dt><dd>77.0%</dd>
+              <dt>Load avg</dt><dd>3.41 · 2.98 · 2.70</dd>
+              <dt>Temp</dt><dd>48 °C</dd>
+            </dl>
+          </div>
+          <div class="card" style="padding:10px 12px">
+            <div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:6px"><b class="muted">Last 10 min</b><span class="faint">peak 61%</span></div>
+            <svg class="spark" data-spark="cpu" viewBox="0 0 300 54" preserveAspectRatio="none" height="54"></svg>
+          </div>
+          <div class="card" style="padding:10px 12px">
+            <div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:6px"><b class="muted">Cores</b><span class="faint">P ● E ●</span></div>
+            <div class="cores" data-cores></div>
+          </div>
+          <div class="card" style="padding:8px 12px">
+            <div class="proc"><span class="appic" style="background:#5ac8fa"></span><span class="n">Xcode</span><span class="p">38.2%</span></div>
+            <div class="proc"><span class="appic" style="background:#ff9500"></span><span class="n">Safari</span><span class="p">12.4%</span></div>
+            <div class="proc"><span class="appic" style="background:#8e8e93"></span><span class="n">WindowServer</span><span class="p">6.1%</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="notes"><b>Pros:</b> short labels under icons fix the guessing; the rail stays put, so switching
+      tabs doesn't shift the layout; the footer goes away (actions move to the rail), which frees ~45 pt of height.
+      <br><b>Cons:</b> 80 pt wider; the rail is cramped with 7+ sections.</div>
+  </section>
+
+  <!-- ================= C: one scrolling list ================= -->
+  <section class="option">
+    <div class="label"><h2><span>C</span>No tabs: expandable rows</h2>
+      <div class="tag">340 pt · one row per metric with sparkline · click to expand inline</div></div>
+    <div class="panel C">
+      <div class="head">
+        <span style="color:var(--accent)"><svg class="i" style="width:20px;height:20px"><use href="#i-desk"/></svg></span>
+        <div><div class="name">Mac Pro</div><div class="muted" style="font-size:11px">M2 Ultra · macOS 27.0</div></div>
+        <div class="r muted">up <span class="mono">12d 4h</span></div>
+      </div>
+      <div class="divider"></div>
+      <div class="list" data-accordion>
+        <div class="sect">Performance</div>
+        <div class="row open">
+          <div class="line"><span style="color:var(--green)"><svg class="i"><use href="#i-cpu"/></svg></span><span class="nm">CPU</span>
+            <svg class="spark" data-spark="cpu" data-color="var(--green)" viewBox="0 0 100 20" preserveAspectRatio="none" height="18"></svg>
+            <span class="val" style="color:var(--green)">23%</span><svg class="i chev"><use href="#i-chev"/></svg></div>
+          <div class="detail">
+            <div class="cores" data-cores style="height:26px"></div>
+            <dl class="kv"><dt>User / System</dt><dd>14.8% / 8.2%</dd><dt>Temp</dt><dd>48 °C</dd><dt>Top</dt><dd>Xcode 38%</dd></dl>
+          </div>
+        </div>
+        <div class="row">
+          <div class="line"><span style="color:var(--red)"><svg class="i"><use href="#i-mem"/></svg></span><span class="nm">Memory</span>
+            <svg class="spark" data-spark="mem" data-color="var(--red)" viewBox="0 0 100 20" preserveAspectRatio="none" height="18"></svg>
+            <span class="val" style="color:var(--red)">88%</span><svg class="i chev"><use href="#i-chev"/></svg></div>
+          <div class="detail"><div class="bar"><i style="width:88%;background:var(--red)"></i></div>
+            <dl class="kv"><dt>Used</dt><dd>168 / 192 GB</dd><dt>Pressure</dt><dd style="color:var(--orange)">Elevated</dd><dt>Swap</dt><dd>2.1 GB</dd></dl></div>
+        </div>
+        <div class="row">
+          <div class="line"><span style="color:var(--teal)"><svg class="i"><use href="#i-net"/></svg></span><span class="nm">Network</span>
+            <svg class="spark" data-spark="net" data-color="var(--teal)" viewBox="0 0 100 20" preserveAspectRatio="none" height="18"></svg>
+            <span class="val">↓4.2 MB/s</span><svg class="i chev"><use href="#i-chev"/></svg></div>
+          <div class="detail"><dl class="kv"><dt>Upload</dt><dd>380 KB/s</dd><dt>Interface</dt><dd>en0 · 10 GbE</dd><dt>Local IP</dt><dd>192.168.86.6</dd></dl></div>
+        </div>
+        <div class="sect">Storage &amp; Power</div>
+        <div class="row">
+          <div class="line"><span style="color:var(--purple)"><svg class="i"><use href="#i-disk"/></svg></span><span class="nm">Disk</span>
+            <div class="bar"><i style="width:54%;background:var(--purple)"></i></div>
+            <span class="val">3.6 TB</span><svg class="i chev"><use href="#i-chev"/></svg></div>
+          <div class="detail"><dl class="kv"><dt>Read / Write</dt><dd>12 / 3 MB/s</dd><dt>SSD health</dt><dd>99%</dd><dt>Time Machine</dt><dd>2 hr ago</dd></dl></div>
+        </div>
+        <div class="row">
+          <div class="line"><span style="color:var(--yellow)"><svg class="i"><use href="#i-bolt"/></svg></span><span class="nm">Power</span>
+            <svg class="spark" data-spark="pwr" data-color="var(--yellow)" viewBox="0 0 100 20" preserveAspectRatio="none" height="18"></svg>
+            <span class="val">142 W</span><svg class="i chev"><use href="#i-chev"/></svg></div>
+          <div class="detail"><dl class="kv"><dt>CPU / GPU</dt><dd>38 W / 21 W</dd><dt>UPS</dt><dd>100% · 41 min</dd></dl></div>
+        </div>
+      </div>
+      <div class="divider"></div>
+      <div class="footer">
+        <div class="status"><span class="faint">Updated 1 s ago</span></div>
+        <div class="capsule glass" data-capsule></div>
+      </div>
+    </div>
+    <div class="notes"><b>Pros:</b> everything visible at once, like iStat Menus or Stats; trends are visible
+      without opening anything; expanding one row shows detail in place.
+      <br><b>Cons:</b> less room for big charts; the full CPU/Memory pages would move to the main window
+      (the footer button opens it).</div>
+  </section>
+
+  <!-- ================= D: header + segmented text tabs ================= -->
+  <section class="option">
+    <div class="label"><h2><span>D</span>Title bar + segmented control</h2>
+      <div class="tag">380 pt · text tabs in a native segmented control · actions move to the header</div></div>
+    <div class="panel D">
+      <div class="top">
+        <div class="titlebar">
+          <div><div class="name">Mac Pro</div><div class="sub muted">M2 Ultra · up 12d 4h</div></div>
+          <div class="tools">
+            <button title="Main window"><svg class="i"><use href="#i-win"/></svg></button>
+            <button title="History"><svg class="i"><use href="#i-chart"/></svg></button>
+            <button title="Settings"><svg class="i"><use href="#i-gear"/></svg></button>
+            <button title="Quit"><svg class="i"><use href="#i-power"/></svg></button>
+          </div>
+        </div>
+        <div class="seg" data-tabs>
+          <button class="sel">Overview</button><button>CPU</button><button>Memory<span class="dot"></span></button>
+          <button>Network</button><button>Disk</button><button>Power</button>
+        </div>
+      </div>
+      <div class="divider"></div>
+      <div class="body" style="padding-top:12px">
+        <div class="big2">
+          <div class="card metric"><div class="h"><svg class="i"><use href="#i-cpu"/></svg>CPU<span class="v" style="color:var(--green)">23%</span></div>
+            <svg class="spark" data-spark="cpu" data-color="var(--green)" viewBox="0 0 100 30" preserveAspectRatio="none" height="30"></svg>
+            <div class="s"><span>48 °C</span><span>Xcode 38%</span></div></div>
+          <div class="card metric"><div class="h"><svg class="i"><use href="#i-mem"/></svg>Memory<span class="v" style="color:var(--red)">88%</span></div>
+            <svg class="spark" data-spark="mem" data-color="var(--red)" viewBox="0 0 100 30" preserveAspectRatio="none" height="30"></svg>
+            <div class="s"><span>168 / 192 GB</span><span>Swap 2.1 GB</span></div></div>
+          <div class="card metric"><div class="h"><svg class="i"><use href="#i-net"/></svg>Network<span class="v">4.2 MB/s</span></div>
+            <svg class="spark" data-spark="net" data-color="var(--teal)" viewBox="0 0 100 30" preserveAspectRatio="none" height="30"></svg>
+            <div class="s"><span>↑ 380 KB/s</span><span>en0</span></div></div>
+          <div class="card metric"><div class="h"><svg class="i"><use href="#i-bolt"/></svg>Power<span class="v" style="color:var(--yellow)">142 W</span></div>
+            <svg class="spark" data-spark="pwr" data-color="var(--yellow)" viewBox="0 0 100 30" preserveAspectRatio="none" height="30"></svg>
+            <div class="s"><span>CPU 38 W</span><span>GPU 21 W</span></div></div>
+        </div>
+        <div class="card metric">
+          <div class="h"><svg class="i"><use href="#i-disk"/></svg>Macintosh HD<span class="v">54%</span></div>
+          <div class="bar"><i style="width:54%;background:var(--purple)"></i></div>
+          <div class="s"><span>3.6 TB free of 8 TB</span><span>Time Machine 2 hr ago</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="notes"><b>Pros:</b> the tabs have real names; the header shows which Mac this is, which helps
+      with several Macs (Mac Pro / Mac minis); the 2×2 sparkline cards give more trend info than plain numbers;
+      no footer. <br><b>Cons:</b> the segmented control is full at ~6 tabs (Battery would need to fold into Power).</div>
+  </section>
+
+  <!-- ================= E: Control Center modules ================= -->
+  <section class="option">
+    <div class="label"><h2><span>E</span>Control Center modules</h2>
+      <div class="tag">330 pt · mixed-size rounded modules · click a module to drill in</div></div>
+    <div class="panel E" id="ccPanel">
+      <div class="wrap">
+        <div class="mod w2 h2" data-drill="CPU">
+          <div class="h"><span class="ib" style="background:var(--green)"><svg class="i"><use href="#i-cpu"/></svg></span>CPU</div>
+          <div class="v" style="color:var(--green)">23<small>%</small></div>
+          <svg class="spark" data-spark="cpu" data-color="var(--green)" viewBox="0 0 100 40" preserveAspectRatio="none" height="40" style="margin-top:auto"></svg>
+          <div class="s">48 °C · 24 cores</div>
+        </div>
+        <div class="mod w2" data-drill="Memory">
+          <div class="h"><span class="ib" style="background:var(--red)"><svg class="i"><use href="#i-mem"/></svg></span>Memory</div>
+          <div class="v" style="color:var(--red)">88<small>%</small></div>
+          <div class="bar"><i style="width:88%;background:var(--red)"></i></div>
+        </div>
+        <div class="mod w2" data-drill="Network">
+          <div class="h"><span class="ib" style="background:var(--teal)"><svg class="i"><use href="#i-net"/></svg></span>Network</div>
+          <div class="v" style="font-size:15px">↓ 4.2 <small>MB/s</small></div>
+          <div class="s">↑ 380 KB/s</div>
+        </div>
+        <div class="mod sq" data-drill="Disk"><span style="color:var(--purple)"><svg class="i" style="width:18px;height:18px"><use href="#i-disk"/></svg></span><div class="v">54%</div><div class="s">Disk</div></div>
+        <div class="mod sq" data-drill="Power"><span style="color:var(--yellow)"><svg class="i" style="width:18px;height:18px"><use href="#i-bolt"/></svg></span><div class="v">142W</div><div class="s">Power</div></div>
+        <div class="mod sq" data-drill="Fan"><span style="color:var(--text2)"><svg class="i" style="width:18px;height:18px"><use href="#i-fan"/></svg></span><div class="v">1.2k</div><div class="s">Fan</div></div>
+        <div class="mod sq" data-drill="Uptime"><span style="color:var(--text2)"><svg class="i" style="width:18px;height:18px"><use href="#i-tm"/></svg></span><div class="v">12d</div><div class="s">Uptime</div></div>
+        <div class="mod w4" style="min-height:0;flex-direction:row;align-items:center;gap:10px" data-drill="Top Processes">
+          <span class="appic" style="width:18px;height:18px;border-radius:5px;background:#5ac8fa"></span>
+          <div style="flex:1"><b style="font-size:11.5px">Xcode</b> <span class="faint" style="font-size:10.5px">top process</span></div>
+          <b class="num">38.2%</b>
+        </div>
+      </div>
+      <div class="detailview">
+        <div class="back"><button class="glass" id="ccBack"><svg class="i"><use href="#i-chevl"/></svg></button><span id="ccTitle">CPU</span></div>
+        <div class="card" style="padding:12px">
+          <svg class="spark" data-spark="cpu" data-color="var(--green)" viewBox="0 0 300 70" preserveAspectRatio="none" height="70"></svg>
+        </div>
+        <div class="card" style="padding:10px 12px"><dl class="kv" style="margin:0">
+          <dt>User</dt><dd>14.8%</dd><dt>System</dt><dd>8.2%</dd><dt>Load avg</dt><dd>3.41 · 2.98 · 2.70</dd><dt>Temp</dt><dd>48 °C</dd></dl></div>
+        <div class="faint" style="font-size:10.5px;text-align:center">The detail page reuses today's section view</div>
+      </div>
+      <div class="divider"></div>
+      <div class="footer">
+        <div class="status"><span class="faint">Mac Pro · M2 Ultra</span></div>
+        <div class="capsule glass" data-capsule></div>
+      </div>
+    </div>
+    <div class="notes"><b>Pros:</b> matches macOS Control Center, so it feels native; tiles can be different
+      sizes, so important metrics get more room (CPU here); fits the existing Overview tile
+      settings (tile size could become one more setting).
+      <br><b>Cons:</b> drilling in adds a "back" step; the most work to build (layout engine plus navigation).</div>
+  </section>
+
+</div>
+
+<!-- ================= Icons ================= -->
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="i-grid" viewBox="0 0 16 16"><rect x="2" y="2" width="5" height="5" rx="1.2"/><rect x="9" y="2" width="5" height="5" rx="1.2"/><rect x="2" y="9" width="5" height="5" rx="1.2"/><rect x="9" y="9" width="5" height="5" rx="1.2"/></symbol>
+    <symbol id="i-cpu" viewBox="0 0 16 16"><rect x="3.5" y="3.5" width="9" height="9" rx="1.5"/><rect x="6" y="6" width="4" height="4" rx=".5"/><path d="M6 1.5v2M10 1.5v2M6 12.5v2M10 12.5v2M1.5 6h2M1.5 10h2M12.5 6h2M12.5 10h2"/></symbol>
+    <symbol id="i-mem" viewBox="0 0 16 16"><rect x="1.5" y="4.5" width="13" height="6" rx="1"/><path d="M4 10.5v2M7 10.5v2M10 10.5v2M13 10.5v2M4.5 7h1M7.5 7h1M10.5 7h1"/></symbol>
+    <symbol id="i-net" viewBox="0 0 16 16"><path d="M8 9.5v5"/><circle cx="8" cy="8" r="1.3"/><path d="M5 5a4.2 4.2 0 0 0 0 6M11 5a4.2 4.2 0 0 1 0 6M3 3a7 7 0 0 0 0 10M13 3a7 7 0 0 1 0 10"/></symbol>
+    <symbol id="i-disk" viewBox="0 0 16 16"><rect x="1.5" y="4" width="13" height="8" rx="2"/><path d="M4 9.5h4"/><circle cx="11.5" cy="9.5" r=".6"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 16 16"><path d="M9 1.5 3.5 9H8l-1 5.5L12.5 7H8z"/></symbol>
+    <symbol id="i-batt" viewBox="0 0 16 16"><rect x="1.5" y="5" width="11.5" height="6" rx="1.5"/><path d="M14.5 7v2"/><rect x="3" y="6.5" width="8.5" height="3" rx=".5" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-desk" viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="8.5" rx="1.5"/><path d="M6 14h4M8 11v3"/></symbol>
+    <symbol id="i-down" viewBox="0 0 16 16"><path d="M8 2.5v10M4 8.5l4 4 4-4"/></symbol>
+    <symbol id="i-up" viewBox="0 0 16 16"><path d="M8 13.5v-10M4 7.5l4-4 4 4"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4"/></symbol>
+    <symbol id="i-win" viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M1.5 5.5h13"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 16 16"><path d="M2 2v12h12"/><path d="M4.5 10l3-3.5 2.5 2 4-5"/></symbol>
+    <symbol id="i-power" viewBox="0 0 16 16"><path d="M8 1.5v6"/><path d="M4.5 3.8a5.5 5.5 0 1 0 7 0"/></symbol>
+    <symbol id="i-tm" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/></symbol>
+    <symbol id="i-fan" viewBox="0 0 16 16"><circle cx="8" cy="8" r="1.2"/><path d="M8 6.8C7 4 7.5 1.8 9.5 2c2 .3 1.5 3-1.5 4.8M9.2 8c2.8-1 5-.5 4.8 1.5-.3 2-3 1.5-4.8-1.5M8 9.2c1 2.8.5 5-1.5 4.8-2-.3-1.5-3 1.5-4.8M6.8 8C4 9 1.8 8.5 2 6.5c.3-2 3-1.5 4.8 1.5"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 16 16"><path d="M6 3.5 10.5 8 6 12.5"/></symbol>
+    <symbol id="i-chevl" viewBox="0 0 16 16"><path d="M10 3.5 5.5 8l4.5 4.5"/></symbol>
+  </defs>
+</svg>
+
+<script>
+  // Seeded random so the sample charts look the same on every load.
+  let seed = 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  function series(kind, n = 40) {
+    const base = { cpu: 0.25, mem: 0.85, net: 0.35, pwr: 0.55 }[kind] ?? 0.4;
+    const jitter = { cpu: 0.22, mem: 0.04, net: 0.4, pwr: 0.18 }[kind] ?? 0.2;
+    let v = base, out = [];
+    for (let i = 0; i < n; i++) {
+      v += (rnd() - 0.5) * jitter;
+      v = Math.max(0.04, Math.min(0.96, v * 0.8 + base * 0.2));
+      out.push(v);
+    }
+    return out;
+  }
+  document.querySelectorAll('svg[data-spark]').forEach(svg => {
+    const [, , w, h] = svg.getAttribute('viewBox').split(' ').map(Number);
+    const data = series(svg.dataset.spark);
+    const color = svg.dataset.color || 'var(--accent)';
+    const pts = data.map((v, i) => [(i / (data.length - 1)) * w, h - v * h * 0.9 - 1]);
+    const line = pts.map(p => p.join(',')).join(' ');
+    const id = 'g' + Math.round(rnd() * 1e9);
+    svg.innerHTML =
+      `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1">
+         <stop offset="0" stop-color="${color}" stop-opacity=".35"/><stop offset="1" stop-color="${color}" stop-opacity="0"/>
+       </linearGradient></defs>
+       <polygon points="0,${h} ${line} ${w},${h}" fill="url(#${id})"/>
+       <polyline points="${line}" fill="none" stroke="${color}" stroke-width="1.5" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>`;
+  });
+
+  // Per-core bars: 16 performance (orange) + 8 efficiency (blue), shown as 12 columns × 2 rows worth of height.
+  document.querySelectorAll('[data-cores]').forEach(el => {
+    for (let i = 0; i < 24; i++) {
+      const b = document.createElement('i');
+      const p = i < 16;
+      b.style.height = (12 + rnd() * 88) + '%';
+      b.style.background = p ? 'var(--orange)' : 'var(--accent)';
+      b.style.opacity = 0.85;
+      el.appendChild(b);
+    }
+    el.style.gridTemplateColumns = 'repeat(24, 1fr)';
+  });
+
+  // Footer capsule used by A, C and E.
+  const capsule = `
+    <button title="Open Main Window"><svg class="i"><use href="#i-win"/></svg></button>
+    <button title="Open History"><svg class="i"><use href="#i-chart"/></svg></button>
+    <button title="Open Settings"><svg class="i"><use href="#i-gear"/></svg></button>
+    <button class="quit" title="Quit Mac Stats"><svg class="i"><use href="#i-power"/></svg></button>`;
+  document.querySelectorAll('[data-capsule]').forEach(el => el.innerHTML = capsule);
+
+  // Tab groups: clicking moves the selection (content stays as the sample page).
+  document.querySelectorAll('[data-tabs]').forEach(group => {
+    group.querySelectorAll('button:not(.act)').forEach(btn => btn.addEventListener('click', () => {
+      group.querySelectorAll('button').forEach(b => b.classList.remove('sel'));
+      btn.classList.add('sel');
+      const dot = btn.querySelector('.dot'); if (dot) dot.remove();
+    }));
+  });
+
+  // Accordion rows in C.
+  document.querySelectorAll('[data-accordion] .row > .line').forEach(line =>
+    line.addEventListener('click', () => line.parentElement.classList.toggle('open')));
+
+  // Drill-in modules in E.
+  const cc = document.getElementById('ccPanel');
+  cc.querySelectorAll('[data-drill]').forEach(m => m.addEventListener('click', () => {
+    document.getElementById('ccTitle').textContent = m.dataset.drill;
+    cc.classList.add('drill');
+  }));
+  document.getElementById('ccBack').addEventListener('click', () => cc.classList.remove('drill'));
+
+  // Light / dark.
+  const themeBtn = document.getElementById('themeBtn');
+  if (matchMedia('(prefers-color-scheme: dark)').matches) document.body.classList.add('dark');
+  const syncLabel = () => themeBtn.textContent = document.body.classList.contains('dark') ? 'Light' : 'Dark';
+  syncLabel();
+  themeBtn.addEventListener('click', () => { document.body.classList.toggle('dark'); syncLabel(); });
+</script>
+</body>
+</html>

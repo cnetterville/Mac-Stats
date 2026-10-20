@@ -168,6 +168,15 @@ struct SettingsView: View {
                     .frame(height: 220)
                 }
 
+                Section("Dropdown") {
+                    Picker("Navigation", selection: $preferences.dropdownNavigationStyle) {
+                        ForEach(DropdownNavigationStyle.allCases, id: \.self) { style in
+                            Text(style.name).tag(style)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                }
+
                 Section("Dropdown Overview") {
                     Text("Choose the tiles on the Overview tab and drag to reorder them. On Macs without a battery, the Battery tile shows CPU temperature instead.")
                         .font(.caption)
