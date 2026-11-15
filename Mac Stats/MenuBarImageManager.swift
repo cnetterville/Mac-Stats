@@ -53,9 +53,11 @@ class MenuBarImageManager: ObservableObject {
         self.systemMonitor = systemMonitor
         self.preferences = preferences
         
-        // Subscribe to all relevant publishers with async updates
+        // Subscribe to all relevant publishers with async updates. The debounces
+        // only coalesce bursts of changes; kept short so the menu bar follows the
+        // data within about a tenth of a second.
         systemMonitor.didUpdate
-            .debounce(for: .milliseconds(300), scheduler: DispatchQueue.main)
+            .debounce(for: .milliseconds(30), scheduler: DispatchQueue.main)
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
                 // Only schedule updates if not disabled
@@ -65,7 +67,7 @@ class MenuBarImageManager: ObservableObject {
             .store(in: &cancellables)
         
         preferences.objectWillChange
-            .debounce(for: .milliseconds(800), scheduler: DispatchQueue.main) // Even longer delay for preferences
+            .debounce(for: .milliseconds(100), scheduler: DispatchQueue.main)
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
                 // Only schedule updates if not disabled
@@ -79,7 +81,7 @@ class MenuBarImageManager: ObservableObject {
         configureRotationTimer()
 
         ExternalIPManager.shared.objectWillChange
-            .debounce(for: .milliseconds(300), scheduler: DispatchQueue.main)
+            .debounce(for: .milliseconds(100), scheduler: DispatchQueue.main)
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
                 // Only schedule updates if not disabled
@@ -134,8 +136,9 @@ class MenuBarImageManager: ObservableObject {
         // Cancel any existing timer
         updateTimer?.invalidate()
         
-        // Schedule update with a longer delay to ensure we're outside view updates
-        updateTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: false) { [weak self] _ in
+        // A timer hop keeps the render outside any SwiftUI view update; it needs
+        // to be a separate run-loop turn, not a long wait.
+        updateTimer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: false) { [weak self] _ in
             Task { @MainActor in
                 self?.updateMenuBarImage()
             }
@@ -209,13 +212,10 @@ class MenuBarImageManager: ObservableObject {
                     if newImageData != self.cachedImageData && !self.updatesDisabled {
                         self.cachedImageData = newImageData
                         
-                        // Schedule the actual publishing outside of any potential view context
-                        Task.detached {
-                            try? await Task.sleep(nanoseconds: 100_000_000) // 0.1 seconds
-                            await MainActor.run { [weak self] in
-                                guard let self = self, !self.updatesDisabled else { return }
-                                self.menuBarImage = snapshot
-                            }
+                        // Publish on the next main-queue turn, outside any view update.
+                        DispatchQueue.main.async { [weak self] in
+                            guard let self = self, !self.updatesDisabled else { return }
+                            self.menuBarImage = snapshot
                         }
                     }
                 }

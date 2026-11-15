@@ -55,15 +55,20 @@ struct MenuBarIconView: View {
         preferences.menuBarChartStyle == .ring ? 16 : 28
     }
 
-    /// Width of a stat's slot in the menu bar. The network slot sizes to its content, so 56 is an estimate.
+    /// Width reserved for a network rate: the longest auto-scaled form, "999.9KB/s",
+    /// in the 11pt monospaced network font. Fixed so the menu bar items to the
+    /// left of Mac Stats don't shift as the rate changes.
+    static let networkValueWidth: CGFloat = 60
+
+    /// Width of a stat's slot in the menu bar.
     static func slotWidth(_ stat: MenuBarStatID, preferences: PreferencesManager) -> CGFloat {
         // 3pt gap between the value and its chart
         let chart = chartWidth(preferences: preferences) + 3
         switch stat {
         case .cpu:      return 35 + (preferences.showMenuBarCPUChart ? chart : 0)
         case .memory:   return 35 + (preferences.showMenuBarMemChart ? chart : 0)
-        case .disk:     return 35
-        case .network:  return 56
+        case .disk:     return 35 + (preferences.showMenuBarDiskChart ? chart : 0)
+        case .network:  return 11 + networkValueWidth + (preferences.showMenuBarNetworkChart ? chart : 0)
         case .uptime:   return 42
         case .power:    return 42 + (preferences.showMenuBarPowerChart ? chart : 0)
         case .cpuTemp:  return 42 + (preferences.showMenuBarTempChart ? chart : 0)
@@ -103,9 +108,12 @@ struct MenuBarIconView: View {
         Group {
             if preferences.menuBarDisplayMode == .compact {
                 compactGaugeView()
-            } else if visibleStats.isEmpty {
+            } else if enabledStats.isEmpty {
                 Text("Mac Stats")
                     .font(compactFont)
+            } else if visibleStats.isEmpty {
+                // Every enabled stat is waiting for its warning level: all is well.
+                compactGaugeView()
             } else if preferences.menuBarDisplayMode == .rotating {
                 rotatingStatView()
             } else {
@@ -118,8 +126,75 @@ struct MenuBarIconView: View {
         .monospacedDigit()
     }
 
-    private var visibleStats: [MenuBarStatID] {
+    private var enabledStats: [MenuBarStatID] {
         preferences.menuBarStatOrder.filter { Self.isEnabled($0, preferences: preferences) }
+    }
+
+    /// Enabled stats, minus any set to appear only once they reach their warning level.
+    private var visibleStats: [MenuBarStatID] {
+        enabledStats.filter { stat in
+            guard preferences.menuBarOnlyWhenHigh.contains(stat),
+                  PreferencesManager.supportsOnlyWhenHigh(stat) else { return true }
+            return (status(of: stat) ?? .normal) >= .warning
+        }
+    }
+
+    // MARK: Status
+
+    private var memoryPercent: Double {
+        systemMonitor.memoryUsage.total > 0
+            ? systemMonitor.memoryUsage.used / systemMonitor.memoryUsage.total * 100 : 0
+    }
+
+    private var diskPercent: Double {
+        systemMonitor.diskUsage.total > 0
+            ? (systemMonitor.diskUsage.total - systemMonitor.diskUsage.free) / systemMonitor.diskUsage.total * 100 : 0
+    }
+
+    private var currentWatts: Double {
+        systemMonitor.dcInPower > 0 ? systemMonitor.dcInPower : systemMonitor.powerConsumptionInfo.totalSystemPower
+    }
+
+    /// Memory status: by percent used, or by the system's memory pressure when the
+    /// user prefers it. macOS keeps memory full on purpose, so pressure is the
+    /// better sign that the Mac is actually short of it.
+    private var memoryStatus: StatStatus {
+        guard preferences.menuBarMemoryByPressure else {
+            return StatColorScale.status(memoryPercent, preferences.thresholds.memory)
+        }
+        switch systemMonitor.memoryPressure {
+        case .normal:   return .normal
+        case .warning:  return .warning
+        case .critical: return .critical
+        }
+    }
+
+    private var temperatureStatus: StatStatus {
+        let profile = systemMonitor.thermalProfile
+        let temp = systemMonitor.cpuTemperature
+        return temp >= profile.tempOrange ? .critical : temp >= profile.tempYellow ? .warning : .normal
+    }
+
+    /// Status of a stat that has one; nil for network, uptime, and battery.
+    private func status(of stat: MenuBarStatID) -> StatStatus? {
+        switch stat {
+        case .cpu:      return StatColorScale.status(systemMonitor.cpuUsage, preferences.thresholds.cpu)
+        case .memory:   return memoryStatus
+        case .disk:     return StatColorScale.status(diskPercent, preferences.thresholds.disk)
+        case .cpuTemp, .fanSpeed: return temperatureStatus
+        case .power:
+            let profile = systemMonitor.thermalProfile
+            return currentWatts >= profile.powerOrange ? .critical : currentWatts >= profile.powerYellow ? .warning : .normal
+        case .network, .uptime, .battery: return nil
+        }
+    }
+
+    private func color(for status: StatStatus) -> Color {
+        switch status {
+        case .normal:   return neutral
+        case .warning:  return warning
+        case .critical: return .red
+        }
     }
 
     @ViewBuilder
@@ -163,21 +238,9 @@ struct MenuBarIconView: View {
     /// Worst status across the core metrics, so the single icon still turns
     /// yellow or red when anything needs attention.
     private var overallStatus: StatStatus {
-        let profile = systemMonitor.thermalProfile
-        let thresholds = preferences.thresholds
-        var levels: [StatStatus] = [StatColorScale.status(systemMonitor.cpuUsage, thresholds.cpu)]
-
-        if systemMonitor.memoryUsage.total > 0 {
-            let mem = systemMonitor.memoryUsage.used / systemMonitor.memoryUsage.total * 100
-            levels.append(StatColorScale.status(mem, thresholds.memory))
-        }
-        if systemMonitor.diskUsage.total > 0 {
-            let disk = (systemMonitor.diskUsage.total - systemMonitor.diskUsage.free) / systemMonitor.diskUsage.total * 100
-            levels.append(StatColorScale.status(disk, thresholds.disk))
-        }
-
-        let temp = systemMonitor.cpuTemperature
-        levels.append(temp >= profile.tempOrange ? .critical : temp >= profile.tempYellow ? .warning : .normal)
+        var levels: [StatStatus] = [status(of: .cpu) ?? .normal, temperatureStatus]
+        if systemMonitor.memoryUsage.total > 0 { levels.append(memoryStatus) }
+        if systemMonitor.diskUsage.total > 0 { levels.append(status(of: .disk) ?? .normal) }
 
         let battery = systemMonitor.batteryInfo
         if battery.present && !battery.isPluggedIn {
@@ -197,11 +260,7 @@ struct MenuBarIconView: View {
         case ..<84: "gauge.with.dots.needle.67percent"
         default:    "gauge.with.dots.needle.100percent"
         }
-        let color: Color = switch overallStatus {
-        case .normal:   neutral
-        case .warning:  warning
-        case .critical: .red
-        }
+        let color = color(for: overallStatus)
         Image(systemName: symbol)
             .font(.system(size: 15, weight: .medium))
             .foregroundStyle(valueColor(color))
@@ -313,7 +372,7 @@ struct MenuBarIconView: View {
         HStack(spacing: 3) {
             VStack(alignment: .center, spacing: compactSpacing) {
                 statLabel("CPU", symbol: "cpu")
-                Text(systemMonitor.cpuUsage < 10 ? String(format: "%.0f%%", systemMonitor.cpuUsage) : String(format: "%02.0f%%", systemMonitor.cpuUsage))
+                Text(Self.percentText(systemMonitor.cpuUsage))
                     .font(dataFont)
                     .foregroundStyle(valueColor(cpuUsageColor()))
             }
@@ -326,33 +385,29 @@ struct MenuBarIconView: View {
         .monospacedDigit()
     }
 
-    /// Menu bar colour for a percentage: the bar's own text colour until the
-    /// user's warning threshold, then yellow, then red at the critical threshold.
-    private func statusColor(_ percent: Double, _ level: StatThresholds.Level) -> Color {
-        switch StatColorScale.status(percent, level) {
-        case .normal:   return neutral
-        case .warning:  return warning
-        case .critical: return .red
-        }
+    /// A percentage padded to two digits, so in the monospaced font the text is
+    /// the same width from 0% to 99% and the digits don't shift as it changes.
+    static func percentText(_ percent: Double) -> String {
+        String(format: "%2.0f%%", percent)
     }
 
     private func cpuUsageColor() -> Color {
-        statusColor(systemMonitor.cpuUsage, preferences.thresholds.cpu)
+        color(for: status(of: .cpu) ?? .normal)
     }
 
     @ViewBuilder
     private func memoryStatView() -> some View {
-        let memPct = systemMonitor.memoryUsage.total > 0
-            ? (systemMonitor.memoryUsage.used / systemMonitor.memoryUsage.total) * 100 : 0.0
+        let memPct = memoryPercent
+        let color = color(for: memoryStatus)
         HStack(spacing: 3) {
             VStack(alignment: .center, spacing: compactSpacing) {
                 statLabel("MEM", symbol: "memorychip")
-                Text(String(format: "%.0f%%", memPct))
+                Text(Self.percentText(memPct))
                     .font(dataFont)
-                    .foregroundStyle(valueColor(memUsageColor(memPct)))
+                    .foregroundStyle(valueColor(color))
             }
             if preferences.showMenuBarMemChart {
-                menuBarChart(data: systemMonitor.memoryHistory, color: memUsageColor(memPct),
+                menuBarChart(data: systemMonitor.memoryHistory, color: color,
                              minSpan: 10, fraction: memPct / 100)
             }
         }
@@ -360,27 +415,26 @@ struct MenuBarIconView: View {
         .monospacedDigit()
     }
 
-    private func memUsageColor(_ pct: Double) -> Color {
-        statusColor(pct, preferences.thresholds.memory)
-    }
-
     @ViewBuilder
     private func diskStatView() -> some View {
-        let used = systemMonitor.diskUsage.total > 0
-            ? ((systemMonitor.diskUsage.total - systemMonitor.diskUsage.free) / systemMonitor.diskUsage.total) * 100
-            : 0.0
-        VStack(alignment: .center, spacing: compactSpacing) {
-            statLabel("DSK", symbol: "internaldrive")
-            Text(String(format: "%.0f%%", used))
-                .font(dataFont)
-                .foregroundStyle(valueColor(diskUsageColor(used)))
+        let used = diskPercent
+        let color = color(for: status(of: .disk) ?? .normal)
+        HStack(spacing: 3) {
+            VStack(alignment: .center, spacing: compactSpacing) {
+                statLabel("DSK", symbol: "internaldrive")
+                Text(Self.percentText(used))
+                    .font(dataFont)
+                    .foregroundStyle(valueColor(color))
+            }
+            if preferences.showMenuBarDiskChart {
+                // Line and bars plot read + write activity (MB/s); the ring shows space used.
+                let activity = zip(systemMonitor.diskReadHistory, systemMonitor.diskWriteHistory).map { $0 + $1 }
+                menuBarChart(data: activity, color: isLightBar ? .teal : .mint,
+                             minSpan: 2, fraction: used / 100)
+            }
         }
         .frame(width: Self.slotWidth(.disk, preferences: preferences))
         .monospacedDigit()
-    }
-
-    private func diskUsageColor(_ pct: Double) -> Color {
-        statusColor(pct, preferences.thresholds.disk)
     }
 
     @ViewBuilder
@@ -389,37 +443,47 @@ struct MenuBarIconView: View {
         let uploadFormatted = NetworkFormatter.formatNetworkValue(systemMonitor.networkUsage.upload, unitType: unitType, autoScale: preferences.autoScaleNetwork)
         let downloadFormatted = NetworkFormatter.formatNetworkValue(systemMonitor.networkUsage.download, unitType: unitType, autoScale: preferences.autoScaleNetwork)
 
-        VStack(alignment: .leading, spacing: 1) {
-            HStack(spacing: 2) {
-                Image(systemName: "arrow.up")
-                    .foregroundStyle(valueColor(.red))
-                    .font(.system(size: 8, weight: .semibold))
-                    .frame(width: 9, alignment: .center)
-                Text("\(uploadFormatted.value)\(uploadFormatted.unit)")
-                    .font(networkFont)
-                    .lineLimit(1)
+        HStack(spacing: 3) {
+            VStack(alignment: .leading, spacing: 1) {
+                networkRateRow(symbol: "arrow.up", color: .red, text: "\(uploadFormatted.value)\(uploadFormatted.unit)")
+                networkRateRow(symbol: "arrow.down", color: .blue, text: "\(downloadFormatted.value)\(downloadFormatted.unit)")
             }
-            HStack(spacing: 2) {
-                Image(systemName: "arrow.down")
-                    .foregroundStyle(valueColor(.blue))
-                    .font(.system(size: 8, weight: .semibold))
-                    .frame(width: 9, alignment: .center)
-                Text("\(downloadFormatted.value)\(downloadFormatted.unit)")
-                    .font(networkFont)
-                    .lineLimit(1)
+            if preferences.showMenuBarNetworkChart {
+                // Combined download + upload in bytes/s; the ring fills against the recent peak.
+                let total = zip(systemMonitor.downloadHistory, systemMonitor.uploadHistory).map { $0 + $1 }
+                let now = systemMonitor.networkUsage.download + systemMonitor.networkUsage.upload
+                menuBarChart(data: total, color: isLightBar ? .blue : .cyan,
+                             minSpan: 100_000, fraction: now / max(total.max() ?? 0, 100_000))
             }
         }
-        .fixedSize()
+        .frame(width: Self.slotWidth(.network, preferences: preferences))
         .monospacedDigit()
+    }
+
+    /// One direction's rate, right-aligned in a fixed width so the slot never resizes.
+    private func networkRateRow(symbol: String, color: Color, text: String) -> some View {
+        HStack(spacing: 2) {
+            Image(systemName: symbol)
+                .foregroundStyle(valueColor(color))
+                .font(.system(size: 8, weight: .semibold))
+                .frame(width: 9, alignment: .center)
+            Text(text)
+                .font(networkFont)
+                .lineLimit(1)
+                // Without auto-scaling a rate can run longer than the slot; shrink rather than clip.
+                .minimumScaleFactor(0.6)
+                .frame(width: Self.networkValueWidth, alignment: .trailing)
+        }
     }
 
     @ViewBuilder
     private func powerStatView() -> some View {
-        let watts = systemMonitor.dcInPower > 0 ? systemMonitor.dcInPower : systemMonitor.powerConsumptionInfo.totalSystemPower
+        let watts = currentWatts
         HStack(spacing: 3) {
             VStack(alignment: .center, spacing: compactSpacing) {
                 statLabel("PWR", symbol: "bolt.fill")
-                Text(String(format: "%.0fW", watts))
+                // Padded like the percentages: two and three digit readings line up.
+                Text(String(format: "%3.0fW", watts))
                     .font(dataFont)
                     .foregroundStyle(valueColor(powerColor(for: watts)))
             }
@@ -446,7 +510,8 @@ struct MenuBarIconView: View {
         HStack(spacing: 3) {
             VStack(alignment: .center, spacing: compactSpacing) {
                 statLabel("TMP", symbol: "thermometer.medium")
-                Text(String(format: "%.0f\(unit)", value))
+                // Padded so crossing 99° to 100°F doesn't shift the digits.
+                Text(String(format: preferences.temperatureUnit == .fahrenheit ? "%3.0f%@" : "%2.0f%@", value, unit))
                     .font(dataFont)
                     .foregroundStyle(valueColor(tempColor(for: temp)))
             }
@@ -493,7 +558,7 @@ struct MenuBarIconView: View {
         VStack(alignment: .center, spacing: compactSpacing) {
             if showsBattery {
                 statLabel("BAT", symbol: batterySymbol(battery.chargeLevel))
-                Text(String(format: "%.0f%%", battery.chargeLevel))
+                Text(Self.percentText(battery.chargeLevel))
                     .font(dataFont)
                     .foregroundStyle(valueColor(batteryLevelColor(battery.chargeLevel)))
             } else {

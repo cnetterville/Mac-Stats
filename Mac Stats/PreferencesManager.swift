@@ -221,6 +221,10 @@ class PreferencesManager: ObservableObject {
         case showMenuBarPowerChart = "showMenuBarPowerChart"
         case showMenuBarTempChart = "showMenuBarTempChart"
         case showMenuBarFanChart = "showMenuBarFanChart"
+        case showMenuBarDiskChart = "showMenuBarDiskChart"
+        case showMenuBarNetworkChart = "showMenuBarNetworkChart"
+        case menuBarMemoryByPressure = "menuBarMemoryByPressure"
+        case menuBarOnlyWhenHigh = "menuBarOnlyWhenHigh"
         case menuBarChartStyle = "menuBarChartStyle"
         case menuBarDisplayMode = "menuBarDisplayMode"
         case menuBarLabelStyle = "menuBarLabelStyle"
@@ -273,6 +277,12 @@ class PreferencesManager: ObservableObject {
     @Published var showMenuBarPowerChart: Bool = false
     @Published var showMenuBarTempChart: Bool = false
     @Published var showMenuBarFanChart: Bool = false
+    @Published var showMenuBarDiskChart: Bool = false
+    @Published var showMenuBarNetworkChart: Bool = false
+    /// Colour the menu bar memory stat by memory pressure instead of percent used.
+    @Published var menuBarMemoryByPressure: Bool = false
+    /// Stats that stay out of the menu bar until they reach their warning level.
+    @Published var menuBarOnlyWhenHigh: Set<MenuBarStatID> = []
     @Published var menuBarChartStyle: MenuBarChartStyle = .bars
     @Published var menuBarDisplayMode: MenuBarDisplayMode = .all
     @Published var menuBarLabelStyle: MenuBarLabelStyle = .text
@@ -379,7 +389,18 @@ class PreferencesManager: ObservableObject {
         case .power:    return \.showMenuBarPowerChart
         case .cpuTemp:  return \.showMenuBarTempChart
         case .fanSpeed: return \.showMenuBarFanChart
-        case .disk, .network, .uptime, .battery: return nil
+        case .disk:     return \.showMenuBarDiskChart
+        case .network:  return \.showMenuBarNetworkChart
+        case .uptime, .battery: return nil
+        }
+    }
+
+    /// Whether a stat has a warning level it can wait for before appearing.
+    /// Fan speed has none of its own, so it follows CPU temperature.
+    static func supportsOnlyWhenHigh(_ stat: MenuBarStatID) -> Bool {
+        switch stat {
+        case .cpu, .memory, .disk, .power, .cpuTemp, .fanSpeed: return true
+        case .network, .uptime, .battery: return false
         }
     }
 
@@ -424,6 +445,10 @@ class PreferencesManager: ObservableObject {
         UserDefaults.standard.set(showMenuBarPowerChart, forKey: Keys.showMenuBarPowerChart.rawValue)
         UserDefaults.standard.set(showMenuBarTempChart, forKey: Keys.showMenuBarTempChart.rawValue)
         UserDefaults.standard.set(showMenuBarFanChart, forKey: Keys.showMenuBarFanChart.rawValue)
+        UserDefaults.standard.set(showMenuBarDiskChart, forKey: Keys.showMenuBarDiskChart.rawValue)
+        UserDefaults.standard.set(showMenuBarNetworkChart, forKey: Keys.showMenuBarNetworkChart.rawValue)
+        UserDefaults.standard.set(menuBarMemoryByPressure, forKey: Keys.menuBarMemoryByPressure.rawValue)
+        UserDefaults.standard.set(menuBarOnlyWhenHigh.map(\.rawValue), forKey: Keys.menuBarOnlyWhenHigh.rawValue)
         UserDefaults.standard.set(menuBarChartStyle.rawValue, forKey: Keys.menuBarChartStyle.rawValue)
         UserDefaults.standard.set(menuBarDisplayMode.rawValue, forKey: Keys.menuBarDisplayMode.rawValue)
         UserDefaults.standard.set(menuBarLabelStyle.rawValue, forKey: Keys.menuBarLabelStyle.rawValue)
@@ -496,6 +521,12 @@ class PreferencesManager: ObservableObject {
         showMenuBarPowerChart = UserDefaults.standard.object(forKey: Keys.showMenuBarPowerChart.rawValue) as? Bool ?? false
         showMenuBarTempChart = UserDefaults.standard.object(forKey: Keys.showMenuBarTempChart.rawValue) as? Bool ?? false
         showMenuBarFanChart = UserDefaults.standard.object(forKey: Keys.showMenuBarFanChart.rawValue) as? Bool ?? false
+        showMenuBarDiskChart = UserDefaults.standard.bool(forKey: Keys.showMenuBarDiskChart.rawValue)
+        showMenuBarNetworkChart = UserDefaults.standard.bool(forKey: Keys.showMenuBarNetworkChart.rawValue)
+        menuBarMemoryByPressure = UserDefaults.standard.bool(forKey: Keys.menuBarMemoryByPressure.rawValue)
+        if let raw = UserDefaults.standard.stringArray(forKey: Keys.menuBarOnlyWhenHigh.rawValue) {
+            menuBarOnlyWhenHigh = Set(raw.compactMap(MenuBarStatID.init(rawValue:)))
+        }
         menuBarChartStyle = (UserDefaults.standard.object(forKey: Keys.menuBarChartStyle.rawValue) as? Int).flatMap(MenuBarChartStyle.init(rawValue:)) ?? .bars
         menuBarDisplayMode = MenuBarDisplayMode(rawValue: UserDefaults.standard.integer(forKey: Keys.menuBarDisplayMode.rawValue)) ?? .all
         menuBarLabelStyle = MenuBarLabelStyle(rawValue: UserDefaults.standard.integer(forKey: Keys.menuBarLabelStyle.rawValue)) ?? .text
@@ -577,6 +608,10 @@ class PreferencesManager: ObservableObject {
             $showMenuBarPowerChart.map { _ in () }.eraseToAnyPublisher(),
             $showMenuBarTempChart.map { _ in () }.eraseToAnyPublisher(),
             $showMenuBarFanChart.map { _ in () }.eraseToAnyPublisher(),
+            $showMenuBarDiskChart.map { _ in () }.eraseToAnyPublisher(),
+            $showMenuBarNetworkChart.map { _ in () }.eraseToAnyPublisher(),
+            $menuBarMemoryByPressure.map { _ in () }.eraseToAnyPublisher(),
+            $menuBarOnlyWhenHigh.map { _ in () }.eraseToAnyPublisher(),
             $menuBarChartStyle.map { _ in () }.eraseToAnyPublisher(),
             $menuBarDisplayMode.map { _ in () }.eraseToAnyPublisher(),
             $menuBarLabelStyle.map { _ in () }.eraseToAnyPublisher(),

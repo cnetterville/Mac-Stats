@@ -68,6 +68,32 @@ enum DebugSnapshots {
                 await render(environment(ThresholdSettingsView()), size: settingsSize, scheme: scheme,
                              to: directory.appendingPathComponent("settings-thresholds-\(suffix).png"))
             }
+            // The menu bar item with every stat and chart on, in each chart style,
+            // then with every stat waiting for its warning level. These change
+            // preferences, which is why snapshot runs use their own defaults domain.
+            for stat in MenuBarStatID.allCases {
+                preferences[keyPath: preferences.menuBarEnabledKeyPath(stat)] = true
+                if let chart = preferences.menuBarChartKeyPath(stat) { preferences[keyPath: chart] = true }
+            }
+            preferences.menuBarDisplayMode = .all
+            preferences.menuBarOnlyWhenHigh = []
+            func menuBarItem(light: Bool) -> AnyView {
+                environment(MenuBarIconView(isLightBar: light)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(light ? Color(white: 0.92) : Color(white: 0.1)))
+            }
+            for style in MenuBarChartStyle.allCases {
+                preferences.menuBarChartStyle = style
+                await render(menuBarItem(light: false), size: nil, scheme: .dark, settle: 0.5,
+                             to: directory.appendingPathComponent("menubar-all-\(style.name.lowercased())-dark.png"))
+            }
+            await render(menuBarItem(light: true), size: nil, scheme: .light, settle: 0.5,
+                         to: directory.appendingPathComponent("menubar-all-ring-light.png"))
+            preferences.menuBarOnlyWhenHigh = Set(MenuBarStatID.allCases.filter(PreferencesManager.supportsOnlyWhenHigh))
+            await render(menuBarItem(light: false), size: nil, scheme: .dark, settle: 0.5,
+                         to: directory.appendingPathComponent("menubar-only-when-high-dark.png"))
+
             NSApp.terminate(nil)
         }
     }

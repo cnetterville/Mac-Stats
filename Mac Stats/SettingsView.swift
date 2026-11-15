@@ -203,6 +203,10 @@ struct MenuBarSettingsView: View {
                     }
                 }
                 .pickerStyle(.segmented)
+                Toggle(isOn: $preferences.menuBarMemoryByPressure) {
+                    Text("Color Memory by Pressure")
+                    Text("macOS keeps memory full on purpose. Pressure shows when the Mac is actually running short.")
+                }
             }
 
             Section {
@@ -218,7 +222,7 @@ struct MenuBarSettingsView: View {
             } header: {
                 Text("Stats")
             } footer: {
-                Text("Turn stats on or off and drag to set their order in the menu bar.")
+                Text("Turn stats on or off and drag to set their order in the menu bar. A stat set to “Only when high” stays hidden until it reaches its warning level; if every stat is hidden, a single gauge is shown instead.")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -234,16 +238,39 @@ struct MenuBarSettingsView: View {
             Label(stat.label, systemImage: stat.icon)
                 .foregroundStyle(isOn.wrappedValue ? .primary : .secondary)
             Spacer()
-            if let chartKeyPath = preferences.menuBarChartKeyPath(stat), isOn.wrappedValue {
-                Toggle("Chart", isOn: binding(chartKeyPath))
-                    .toggleStyle(.checkbox)
-                    .accessibilityLabel("\(stat.label) chart")
+            if isOn.wrappedValue {
+                if PreferencesManager.supportsOnlyWhenHigh(stat) {
+                    Toggle("Only when high", isOn: onlyWhenHighBinding(stat))
+                        .toggleStyle(.checkbox)
+                        .accessibilityLabel("Show \(stat.label) only when high")
+                        .help(stat == .fanSpeed
+                              ? "Hide fan speed until CPU temperature reaches its warning level"
+                              : "Hide this stat until it reaches its warning level")
+                }
+                if let chartKeyPath = preferences.menuBarChartKeyPath(stat) {
+                    Toggle("Chart", isOn: binding(chartKeyPath))
+                        .toggleStyle(.checkbox)
+                        .accessibilityLabel("\(stat.label) chart")
+                }
             }
             Toggle(stat.label, isOn: isOn)
                 .labelsHidden()
                 .toggleStyle(.switch)
                 .controlSize(.small)
         }
+    }
+
+    private func onlyWhenHighBinding(_ stat: MenuBarStatID) -> Binding<Bool> {
+        Binding(
+            get: { preferences.menuBarOnlyWhenHigh.contains(stat) },
+            set: { isOn in
+                if isOn {
+                    preferences.menuBarOnlyWhenHigh.insert(stat)
+                } else {
+                    preferences.menuBarOnlyWhenHigh.remove(stat)
+                }
+            }
+        )
     }
 
     private func binding(_ keyPath: ReferenceWritableKeyPath<PreferencesManager, Bool>) -> Binding<Bool> {
