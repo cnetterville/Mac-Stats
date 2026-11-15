@@ -48,6 +48,10 @@ final class StatsHistoryLogger {
 
     func start(monitor: SystemMonitor) {
         systemMonitor = monitor
+        #if DEBUG
+        // A snapshot run sits beside the installed app; don't log duplicate rows.
+        if CommandLine.arguments.contains("--snapshots") { return }
+        #endif
         guard timer == nil else { return }
         timer = Timer.scheduledTimer(withTimeInterval: Self.sampleInterval, repeats: true) { [weak self] _ in
             self?.appendSample()

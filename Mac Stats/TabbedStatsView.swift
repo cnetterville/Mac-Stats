@@ -53,7 +53,7 @@ struct TabbedStatsView: View {
     @EnvironmentObject var externalIPManager: ExternalIPManager
     @EnvironmentObject var imageManager: MenuBarImageManager
     @EnvironmentObject var wifiManager: WiFiManager
-    @Environment(\.openWindow) private var openWindow
+    @Environment(\.openSettings) private var openSettings
     @State private var selectedCategory: StatsCategory = .overview
     @State private var performanceExtras = PerformanceExtrasMonitor()
     @State private var storageExtras = StorageExtrasMonitor()
@@ -105,7 +105,7 @@ struct TabbedStatsView: View {
                 .help("Refresh Data")
                 
                 GlassButton(action: {
-                    openWindow(id: "settings")
+                    openSettings()
                 }, material: .thin) {
                     Text("Settings")
                 }
@@ -133,9 +133,9 @@ struct TabbedStatsView: View {
     private func categoryLabel(for category: StatsCategory, isSelected: Bool) -> some View {
         let label = HStack(spacing: 6) {
             Image(systemName: category.icon)
-                .font(.caption)
+                .font(.subheadline)
             Text(category.rawValue)
-                .font(.caption)
+                .font(.subheadline)
                 .fontWeight(.medium)
         }
         .padding(.horizontal, 12)
@@ -319,12 +319,12 @@ struct TabbedStatsView: View {
                                     .fill(Color.green)
                                     .frame(width: 8, height: 8)
                                 Text("Free")
-                                    .font(.caption)
+                                    .font(.subheadline)
                                     .foregroundStyle(.secondary)
                             }
                             Spacer()
                             Text(String(format: "%.0f GB", freeSpace))
-                                .font(.caption)
+                                .font(.subheadline)
                                 .monospacedDigit()
                                 .foregroundStyle(.green)
                         }
@@ -336,12 +336,12 @@ struct TabbedStatsView: View {
                                         .fill(Color.gray.opacity(0.7))
                                         .frame(width: 8, height: 8)
                                     Text("Purgeable")
-                                        .font(.caption)
+                                        .font(.subheadline)
                                         .foregroundStyle(.secondary)
                                 }
                                 Spacer()
                                 Text(String(format: "%.0f GB", purgeableSpace))
-                                    .font(.caption)
+                                    .font(.subheadline)
                                     .monospacedDigit()
                                     .foregroundStyle(.secondary)
                             }
@@ -353,12 +353,12 @@ struct TabbedStatsView: View {
                                     .fill(Color.purple)
                                     .frame(width: 8, height: 8)
                                 Text("Used")
-                                    .font(.caption)
+                                    .font(.subheadline)
                                     .foregroundStyle(.secondary)
                             }
                             Spacer()
                             Text(String(format: "%.1f%% (%.0f GB)", (usedSpace / totalSpace) * 100, usedSpace))
-                                .font(.caption)
+                                .font(.subheadline)
                                 .monospacedDigit()
                                 .foregroundStyle(.purple)
                         }
@@ -367,19 +367,19 @@ struct TabbedStatsView: View {
                             Divider()
                             HStack {
                                 HStack(spacing: 4) {
-                                    Image(systemName: "arrow.down.circle.fill").foregroundStyle(.mint).font(.caption)
-                                    Text("Read").font(.caption).foregroundStyle(.secondary)
+                                    Image(systemName: "arrow.down.circle.fill").foregroundStyle(.mint).font(.subheadline)
+                                    Text("Read").font(.subheadline).foregroundStyle(.secondary)
                                 }
                                 Spacer()
-                                Text(String(format: "%.1f MB/s", systemMonitor.diskReadRate)).font(.caption).monospacedDigit().foregroundStyle(.mint)
+                                Text(String(format: "%.1f MB/s", systemMonitor.diskReadRate)).font(.subheadline).monospacedDigit().foregroundStyle(.mint)
                             }
                             HStack {
                                 HStack(spacing: 4) {
-                                    Image(systemName: "arrow.up.circle.fill").foregroundStyle(.orange).font(.caption)
-                                    Text("Write").font(.caption).foregroundStyle(.secondary)
+                                    Image(systemName: "arrow.up.circle.fill").foregroundStyle(.orange).font(.subheadline)
+                                    Text("Write").font(.subheadline).foregroundStyle(.secondary)
                                 }
                                 Spacer()
-                                Text(String(format: "%.1f MB/s", systemMonitor.diskWriteRate)).font(.caption).monospacedDigit().foregroundStyle(.orange)
+                                Text(String(format: "%.1f MB/s", systemMonitor.diskWriteRate)).font(.subheadline).monospacedDigit().foregroundStyle(.orange)
                             }
                         }
                     }
@@ -411,7 +411,7 @@ struct TabbedStatsView: View {
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
                             Text("Connect external drives to see them here")
-                                .font(.caption)
+                                .font(.subheadline)
                                 .foregroundStyle(.secondary)
                         }
                         Spacer()
@@ -515,7 +515,7 @@ struct TabbedStatsView: View {
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("Peak Speeds")
-                                    .font(.caption)
+                                    .font(.subheadline)
                                     .foregroundStyle(.secondary)
                             // Removed the second part of this code, leaving only the variable declaration in this context.
                             }
@@ -526,7 +526,7 @@ struct TabbedStatsView: View {
                                 if let maxUpload = systemMonitor.uploadHistory.max() {
                                     let maxUploadFormatted = NetworkFormatter.formatNetworkValue(maxUpload, unitType: unitType, autoScale: preferences.autoScaleNetwork)
                                     Text("↑ \(maxUploadFormatted.value) \(maxUploadFormatted.unit)")
-                                        .font(.caption)
+                                        .font(.subheadline)
                                         .monospacedDigit()
                                         .foregroundStyle(.red)
                                 }
@@ -534,7 +534,7 @@ struct TabbedStatsView: View {
                                 if let maxDownload = systemMonitor.downloadHistory.max() {
                                     let maxDownloadFormatted = NetworkFormatter.formatNetworkValue(maxDownload, unitType: unitType, autoScale: preferences.autoScaleNetwork)
                                     Text("↓ \(maxDownloadFormatted.value) \(maxDownloadFormatted.unit)")
-                                        .font(.caption)
+                                        .font(.subheadline)
                                         .monospacedDigit()
                                         .foregroundStyle(.blue)
                                 }
@@ -594,7 +594,7 @@ struct TabbedStatsView: View {
                                             .fontWeight(.medium)
                                         if display.isMain {
                                             Text("Main")
-                                                .font(.caption2)
+                                                .font(.subheadline)
                                                 .foregroundStyle(.blue)
                                                 .padding(.horizontal, 5)
                                                 .padding(.vertical, 1)
@@ -604,7 +604,7 @@ struct TabbedStatsView: View {
                                         }
                                     }
                                     Text("\(display.widthPx) × \(display.heightPx) @ \(Int(display.refreshRateHz.rounded()))Hz")
-                                        .font(.caption)
+                                        .font(.subheadline)
                                         .foregroundStyle(.secondary)
                                 }
                                 Spacer()
@@ -613,7 +613,7 @@ struct TabbedStatsView: View {
                     }
                 } else {
                     Text(systemDetails.hasSampled ? "No displays detected" : "Loading...")
-                        .font(.caption)
+                        .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .padding(.vertical, 4)
                 }
@@ -659,7 +659,7 @@ struct TabbedStatsView: View {
                                         .foregroundStyle(getSignalStrengthColor(for: wifiManager.wifiInfo.signalStrength))
                                     
                                     Text("(\(wifiManager.getSignalStrengthPercentage())%)")
-                                        .font(.caption)
+                                        .font(.subheadline)
                                         .foregroundStyle(.secondary)
                                 }
                             }
@@ -667,7 +667,7 @@ struct TabbedStatsView: View {
                             VStack(alignment: .leading, spacing: 4) {
                                 HStack {
                                     Text("Quality: \(wifiManager.getSignalStrengthDescription())")
-                                        .font(.caption)
+                                        .font(.subheadline)
                                         .foregroundStyle(.secondary)
                                     Spacer()
                                     
@@ -718,20 +718,20 @@ struct TabbedStatsView: View {
                                         .fontWeight(.semibold)
                                         .foregroundStyle(.orange)
                                     Text("Additional Access Needed")
-                                        .font(.caption)
+                                        .font(.subheadline)
                                         .foregroundStyle(.secondary)
                                 }
                                 Spacer()
                             }
                             
                             Text("WiFi information requires additional system permissions to access detailed network information. This is normal behavior on macOS for privacy protection.")
-                                .font(.caption)
+                                .font(.subheadline)
                                 .foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                             
                             if let errorMessage = wifiManager.wifiInfo.errorMessage {
                                 Text("Technical details: \(errorMessage)")
-                                    .font(.caption2)
+                                    .font(.subheadline)
                                     .foregroundStyle(.secondary)
                                     .italic()
                             }
@@ -749,14 +749,14 @@ struct TabbedStatsView: View {
                                         .fontWeight(.semibold)
                                         .foregroundStyle(.secondary)
                                     Text("No Active Connection")
-                                        .font(.caption)
+                                        .font(.subheadline)
                                         .foregroundStyle(.secondary)
                                 }
                                 Spacer()
                             }
                             
                             Text("Connect to a WiFi network to see detailed connection information, signal strength, and security details.")
-                                .font(.caption)
+                                .font(.subheadline)
                                 .foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
@@ -770,9 +770,9 @@ struct TabbedStatsView: View {
                         }) {
                             HStack(spacing: 4) {
                                 Image(systemName: "arrow.clockwise")
-                                    .font(.caption)
+                                    .font(.subheadline)
                                 Text("Refresh WiFi Info")
-                                    .font(.caption)
+                                    .font(.subheadline)
                             }
                         }
                         .buttonStyle(.plain)
@@ -782,11 +782,11 @@ struct TabbedStatsView: View {
                         
                         VStack(alignment: .trailing, spacing: 1) {
                             Text("Access: \(wifiManager.wifiInfo.hasPermission ? "Full" : "Limited")")
-                                .font(.caption2)
+                                .font(.subheadline)
                                 .foregroundStyle(.secondary)
                             if wifiManager.wifiInfo.isConnected {
                                 Text("Connected")
-                                    .font(.caption2)
+                                    .font(.subheadline)
                                     .foregroundStyle(.green)
                             }
                         }
@@ -857,13 +857,13 @@ struct TabbedStatsView: View {
                         HStack {
                             Image(systemName: "info.circle")
                                 .foregroundStyle(.secondary)
-                                .font(.caption)
+                                .font(.subheadline)
                             Text("Total Interfaces Available")
-                                .font(.caption)
+                                .font(.subheadline)
                                 .foregroundStyle(.secondary)
                             Spacer()
                             Text("\(systemMonitor.networkInterfaces.count)")
-                                .font(.caption)
+                                .font(.subheadline)
                                 .fontWeight(.semibold)
                                 .foregroundStyle(.secondary)
                         }
@@ -918,13 +918,13 @@ struct TabbedStatsView: View {
                         HStack {
                             Image(systemName: "clock")
                                 .foregroundStyle(.secondary)
-                                .font(.caption)
+                                .font(.subheadline)
                             Text("Last Updated")
-                                .font(.caption)
+                                .font(.subheadline)
                                 .foregroundStyle(.secondary)
                             Spacer()
                             Text(formatLastUpdated(lastUpdated))
-                                .font(.caption)
+                                .font(.subheadline)
                                 .foregroundStyle(.secondary)
                         }
                     }
@@ -934,7 +934,7 @@ struct TabbedStatsView: View {
                             ProgressView()
                                 .scaleEffect(0.8)
                             Text("Refreshing...")
-                                .font(.caption)
+                                .font(.subheadline)
                                 .foregroundStyle(.secondary)
                         }
                     }
@@ -959,7 +959,7 @@ struct TabbedStatsView: View {
                                 .font(.subheadline)
                                 .fontWeight(.medium)
                             Text("macmon required for CPU/GPU watt readings. Install via: brew install macmon")
-                                .font(.caption)
+                                .font(.subheadline)
                                 .foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
@@ -1010,9 +1010,9 @@ struct TabbedStatsView: View {
                             HStack {
                                 Image(systemName: "chart.line.uptrend.xyaxis")
                                     .foregroundStyle(.yellow)
-                                    .font(.caption)
+                                    .font(.subheadline)
                                 Text("Power Trend")
-                                    .font(.caption)
+                                    .font(.subheadline)
                                     .foregroundStyle(.secondary)
                             }
                             PowerSparklineView(
@@ -1044,7 +1044,7 @@ struct TabbedStatsView: View {
                                 .foregroundStyle(.green)
                             if !adapterInfo.model.isEmpty && adapterInfo.model != "Unknown" {
                                 Text(adapterInfo.model)
-                                    .font(.caption2)
+                                    .font(.subheadline)
                                     .foregroundStyle(.secondary)
                                     .lineLimit(1)
                             }
@@ -1057,20 +1057,20 @@ struct TabbedStatsView: View {
                             HStack(spacing: 4) {
                                 Image(systemName: "arrow.down.circle.fill")
                                     .foregroundStyle(.blue)
-                                    .font(.caption)
+                                    .font(.subheadline)
                                 Text("Input Power")
-                                    .font(.caption)
+                                    .font(.subheadline)
                                     .foregroundStyle(.secondary)
                             }
                             Spacer()
                             VStack(alignment: .trailing, spacing: 1) {
                                 Text(String(format: "%.1f W", adapterInfo.inputPower))
-                                    .font(.caption)
+                                    .font(.subheadline)
                                     .fontWeight(.semibold)
                                     .monospacedDigit()
                                     .foregroundStyle(.blue)
                                 Text(String(format: "%.0f%% of capacity", usagePercent))
-                                    .font(.caption2)
+                                    .font(.subheadline)
                                     .monospacedDigit()
                                     .foregroundStyle(getAdapterUsageColor(for: usagePercent))
                             }
@@ -1085,14 +1085,14 @@ struct TabbedStatsView: View {
                             HStack(spacing: 4) {
                                 Image(systemName: "speedometer")
                                     .foregroundStyle(.purple)
-                                    .font(.caption)
+                                    .font(.subheadline)
                                 Text("Efficiency")
-                                    .font(.caption)
+                                    .font(.subheadline)
                                     .foregroundStyle(.secondary)
                             }
                             Spacer()
                             Text(String(format: "%.0f%%", adapterInfo.efficiency))
-                                .font(.caption)
+                                .font(.subheadline)
                                 .fontWeight(.semibold)
                                 .foregroundStyle(getEfficiencyColor(for: adapterInfo.efficiency))
                         }
@@ -1225,9 +1225,9 @@ struct TabbedStatsView: View {
                         HStack {
                             Image(systemName: "info.circle")
                                 .foregroundStyle(.blue)
-                                .font(.caption)
+                                .font(.subheadline)
                             Text(systemMonitor.upsInfo.present ? "Limited UPS information" : "Checking for UPS...")
-                                .font(.caption)
+                                .font(.subheadline)
                                 .foregroundStyle(.secondary)
                             Spacer()
                         }
@@ -1338,7 +1338,7 @@ struct TabbedStatsView: View {
                                         .foregroundStyle(fanSpeedColor(for: rpm))
                                     if i < targets.count {
                                         Text(String(format: "Target: %d RPM", targets[i]))
-                                            .font(.caption2)
+                                            .font(.subheadline)
                                             .monospacedDigit()
                                             .foregroundStyle(.secondary)
                                     }
@@ -1368,7 +1368,7 @@ struct TabbedStatsView: View {
                                     .monospacedDigit()
                                     .foregroundStyle(fanSpeedColor(for: systemMonitor.fanInfo.rpm))
                                 Text("Estimated")
-                                    .font(.caption2)
+                                    .font(.subheadline)
                                     .foregroundStyle(.secondary)
                             }
                         }
@@ -1379,14 +1379,14 @@ struct TabbedStatsView: View {
                         HStack(spacing: 4) {
                             Image(systemName: getThermalPressureIcon(for: systemMonitor.fanInfo.thermalState))
                                 .foregroundStyle(getThermalPressureColor(for: systemMonitor.fanInfo.thermalState))
-                                .font(.caption)
+                                .font(.subheadline)
                             Text("Thermal Pressure")
-                                .font(.caption)
+                                .font(.subheadline)
                                 .foregroundStyle(.secondary)
                         }
                         Spacer()
                         Text(systemMonitor.fanInfo.thermalPressure)
-                            .font(.caption)
+                            .font(.subheadline)
                             .fontWeight(.semibold)
                             .foregroundStyle(getThermalPressureColor(for: systemMonitor.fanInfo.thermalState))
                     }
@@ -1398,9 +1398,9 @@ struct TabbedStatsView: View {
                             HStack {
                                 Image(systemName: "chart.line.uptrend.xyaxis")
                                     .foregroundStyle(.red)
-                                    .font(.caption)
+                                    .font(.subheadline)
                                 Text("Temperature Trend")
-                                    .font(.caption)
+                                    .font(.subheadline)
                                     .foregroundStyle(.secondary)
                                 Spacer()
                                 
@@ -1409,11 +1409,11 @@ struct TabbedStatsView: View {
                                 
                                 VStack(alignment: .trailing, spacing: 1) {
                                     Text("Avg: \(TemperatureMonitor.formatTemperature(avgTemp, unit: preferences.temperatureUnit, showBoth: false))")
-                                        .font(.caption)
+                                        .font(.subheadline)
                                         .monospacedDigit()
                                         .foregroundStyle(.secondary)
                                     Text("Peak: \(TemperatureMonitor.formatTemperature(maxTemp, unit: preferences.temperatureUnit, showBoth: false))")
-                                        .font(.caption)
+                                        .font(.subheadline)
                                         .monospacedDigit()
                                         .foregroundStyle(temperatureColor(for: maxTemp))
                                 }
@@ -1432,16 +1432,16 @@ struct TabbedStatsView: View {
                         if TemperatureMonitor.hasTemperatureSensors() {
                             Image(systemName: "checkmark.circle.fill")
                                 .foregroundStyle(.green)
-                                .font(.caption)
+                                .font(.subheadline)
                             Text("Real sensors")
-                                .font(.caption)
+                                .font(.subheadline)
                                 .foregroundStyle(.green)
                         } else {
                             Image(systemName: "info.circle.fill")
                                 .foregroundStyle(.blue)
-                                .font(.caption)
+                                .font(.subheadline)
                             Text("Estimated")
-                                .font(.caption)
+                                .font(.subheadline)
                                 .foregroundStyle(.secondary)
                         }
                         
@@ -1451,7 +1451,7 @@ struct TabbedStatsView: View {
                             Button("Install macmon") {
                                 showMacmonInstallation()
                             }
-                            .font(.caption)
+                            .font(.subheadline)
                             .foregroundStyle(.blue)
                         }
                     }
@@ -1485,13 +1485,13 @@ struct TabbedStatsView: View {
                             Spacer()
                             VStack(alignment: .trailing, spacing: 2) {
                                 Text("1m: \(String(format: "%.2f", loadAvg[0]))")
-                                    .font(.caption)
+                                    .font(.subheadline)
                                     .monospacedDigit()
                                 Text("5m: \(String(format: "%.2f", loadAvg[1]))")
-                                    .font(.caption)
+                                    .font(.subheadline)
                                     .monospacedDigit()
                                 Text("15m: \(String(format: "%.2f", loadAvg[2]))")
-                                    .font(.caption)
+                                    .font(.subheadline)
                                     .monospacedDigit()
                             }
                         }
@@ -1503,13 +1503,13 @@ struct TabbedStatsView: View {
                         HStack {
                             Image(systemName: "thermometer")
                                 .foregroundStyle(getThermalStateColor())
-                                .font(.caption)
+                                .font(.subheadline)
                             Text("Thermal State")
-                                .font(.caption)
+                                .font(.subheadline)
                                 .foregroundStyle(.secondary)
                             Spacer()
                             Text(getThermalStateText())
-                                .font(.caption)
+                                .font(.subheadline)
                                 .fontWeight(.semibold)
                                 .foregroundStyle(getThermalStateColor())
                         }
@@ -1542,7 +1542,7 @@ struct TabbedStatsView: View {
                 HStack {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Charge Level")
-                            .font(.caption)
+                            .font(.subheadline)
                             .foregroundStyle(.secondary)
                         Text(String(format: "%.0f%%", systemMonitor.batteryInfo.chargeLevel))
                             .font(.title2)
@@ -1554,11 +1554,11 @@ struct TabbedStatsView: View {
 					
                     VStack(alignment: .trailing, spacing: 4) {
                         Text(systemMonitor.batteryInfo.isCharging ? "Charging" : "Not Charging")
-                            .font(.caption)
+                            .font(.subheadline)
                             .foregroundStyle(systemMonitor.batteryInfo.isCharging ? Color.green : Color.secondary)
                         if systemMonitor.batteryInfo.timeRemaining > 0 {
                             Text(formatTime(systemMonitor.batteryInfo.timeRemaining))
-                                .font(.caption)
+                                .font(.subheadline)
                                 .foregroundStyle(.secondary)
                         }
                     }
@@ -1575,7 +1575,7 @@ struct TabbedStatsView: View {
                 HStack {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Power Source")
-                            .font(.caption)
+                            .font(.subheadline)
                             .foregroundStyle(.secondary)
                         Text(systemMonitor.upsInfo.powerSource.isEmpty ? "AC Power" : systemMonitor.upsInfo.powerSource)
                             .font(.subheadline)
@@ -1588,7 +1588,7 @@ struct TabbedStatsView: View {
                     if systemMonitor.upsInfo.chargeLevel > 0 {
                         VStack(alignment: .trailing, spacing: 4) {
                             Text("Charge")
-                                .font(.caption)
+                                .font(.subheadline)
                                 .foregroundStyle(.secondary)
                             Text(String(format: "%.0f%%", systemMonitor.upsInfo.chargeLevel))
                                 .font(.subheadline)
@@ -1628,9 +1628,9 @@ struct TabbedStatsView: View {
                         HStack(spacing: 4) {
                             Image(systemName: "cpu.fill")
                                 .foregroundStyle(.orange)
-                                .font(.caption)
+                                .font(.subheadline)
                             Text(systemMonitor.systemInfo.chipInfo.isEmpty ? "Loading..." : systemMonitor.systemInfo.chipInfo)
-                                .font(.caption)
+                                .font(.subheadline)
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
                         }
@@ -1640,9 +1640,9 @@ struct TabbedStatsView: View {
                         HStack(spacing: 4) {
                             Image(systemName: "clock")
                                 .foregroundStyle(.blue)
-                                .font(.caption)
+                                .font(.subheadline)
                             Text("Multi-core")
-                                .font(.caption)
+                                .font(.subheadline)
                                 .foregroundStyle(.secondary)
                         }
                     }
@@ -1654,9 +1654,9 @@ struct TabbedStatsView: View {
                             HStack {
                                 Image(systemName: "chart.line.uptrend.xyaxis")
                                     .foregroundStyle(.orange)
-                                    .font(.caption)
+                                    .font(.subheadline)
                                 Text("Usage Trend")
-                                    .font(.caption)
+                                    .font(.subheadline)
                                     .foregroundStyle(.secondary)
                                 Spacer()
 								
@@ -1665,10 +1665,10 @@ struct TabbedStatsView: View {
 								
                                 VStack(alignment: .trailing, spacing: 1) {
                                     Text("Avg: \(String(format: "%.1f%%", avgUsage))")
-                                        .font(.caption)
+                                        .font(.subheadline)
                                         .foregroundStyle(.secondary)
                                     Text("Peak: \(String(format: "%.1f%%", maxUsage))")
-                                        .font(.caption)
+                                        .font(.subheadline)
                                         .monospacedDigit()
                                         .foregroundStyle(usageColor(for: maxUsage, thresholds: (30, 70)))
                                 }
@@ -1686,13 +1686,13 @@ struct TabbedStatsView: View {
                     if !systemMonitor.cpuCoreUsages.isEmpty {
                         Divider()
                         HStack {
-                            Image(systemName: "cpu").foregroundStyle(.orange).font(.caption)
-                            Text("Per-Core").font(.caption).foregroundStyle(.secondary)
+                            Image(systemName: "cpu").foregroundStyle(.orange).font(.subheadline)
+                            Text("Per-Core").font(.subheadline).foregroundStyle(.secondary)
                             Spacer()
                             if systemMonitor.pCoreCount > 0 {
                                 HStack(spacing: 6) {
-                                    HStack(spacing: 3) { Circle().fill(Color.orange).frame(width: 5, height: 5); Text("P").font(.system(size: 8)).foregroundStyle(.secondary) }
-                                    HStack(spacing: 3) { Circle().fill(Color.blue).frame(width: 5, height: 5); Text("E").font(.system(size: 8)).foregroundStyle(.secondary) }
+                                    HStack(spacing: 3) { Circle().fill(Color.orange).frame(width: 5, height: 5); Text("P").font(.system(size: 11)).foregroundStyle(.secondary) }
+                                    HStack(spacing: 3) { Circle().fill(Color.blue).frame(width: 5, height: 5); Text("E").font(.system(size: 11)).foregroundStyle(.secondary) }
                                 }
                             }
                         }
@@ -1706,9 +1706,9 @@ struct TabbedStatsView: View {
                             HStack {
                                 Image(systemName: "list.bullet")
                                     .foregroundStyle(.orange)
-                                    .font(.caption)
+                                    .font(.subheadline)
                                 Text("Top CPU Processes")
-                                    .font(.caption)
+                                    .font(.subheadline)
                                     .foregroundStyle(.secondary)
                                 Spacer()
                             }
@@ -1755,7 +1755,7 @@ struct TabbedStatsView: View {
                                     .fill(Color.green)
                                     .frame(width: 8, height: 8)
                                 Text("Free")
-                                    .font(.caption)
+                                    .font(.subheadline)
                                     .foregroundStyle(.secondary)
                             }
 							
@@ -1766,11 +1766,11 @@ struct TabbedStatsView: View {
                             
                             VStack(alignment: .trailing, spacing: 1) {
                                 Text(String(format: "%.1f GB", freeMemory))
-                                    .font(.caption)
+                                    .font(.subheadline)
                                     .monospacedDigit()
                                     .foregroundStyle(.green)
                                 Text(String(format: "%.1f%%", freePercent))
-                                    .font(.caption2)
+                                    .font(.subheadline)
                                     .monospacedDigit()
                                     .foregroundStyle(.green)
                             }
@@ -1782,7 +1782,7 @@ struct TabbedStatsView: View {
                                     .fill(Color.blue)
                                     .frame(width: 8, height: 8)
                                 Text("Used")
-                                    .font(.caption)
+                                    .font(.subheadline)
                                     .foregroundStyle(.secondary)
                             }
                             
@@ -1792,11 +1792,11 @@ struct TabbedStatsView: View {
                             
                             VStack(alignment: .trailing, spacing: 1) {
                                 Text(String(format: "%.1f GB", systemMonitor.memoryUsage.used))
-                                    .font(.caption)
+                                    .font(.subheadline)
                                     .fontWeight(.semibold)
                                     .foregroundStyle(.blue)
                                 Text(String(format: "%.1f%%", usedPercent))
-                                    .font(.caption2)
+                                    .font(.subheadline)
                                     .monospacedDigit()
                                     .foregroundStyle(.blue)
                             }
@@ -1808,14 +1808,14 @@ struct TabbedStatsView: View {
                                     .fill(memoryPressureColor(for: systemMonitor.memoryUsage.used / systemMonitor.memoryUsage.total * 100))
                                     .frame(width: 8, height: 8)
                                 Text("Pressure")
-                                    .font(.caption)
+                                    .font(.subheadline)
                                     .foregroundStyle(.secondary)
                             }
                             
                             Spacer()
                             
                             Text(memoryPressureText(for: systemMonitor.memoryUsage.used / systemMonitor.memoryUsage.total * 100))
-                                .font(.caption)
+                                .font(.subheadline)
                                 .fontWeight(.medium)
                                 .foregroundStyle(memoryPressureColor(for: systemMonitor.memoryUsage.used / systemMonitor.memoryUsage.total * 100))
                         }
@@ -1826,9 +1826,9 @@ struct TabbedStatsView: View {
                         HStack {
                             Image(systemName: "chart.line.uptrend.xyaxis")
                                 .foregroundStyle(.blue)
-                                .font(.caption)
+                                .font(.subheadline)
                             Text("Memory Trend")
-                                .font(.caption)
+                                .font(.subheadline)
                                 .foregroundStyle(.secondary)
                         }
                         MemorySparklineView(data: systemMonitor.memoryHistory)
@@ -1842,15 +1842,15 @@ struct TabbedStatsView: View {
                             HStack {
                                 Image(systemName: "list.bullet")
                                     .foregroundStyle(.blue)
-                                    .font(.caption)
+                                    .font(.subheadline)
                                 Text("Top Memory Processes")
-                                    .font(.caption)
+                                    .font(.subheadline)
                                     .foregroundStyle(.secondary)
                                 Spacer()
                                 
                                 let totalMemUsage = systemMonitor.topMemoryProcesses.prefix(5).reduce(0) { $0 + $1.memoryUsage }
                                 Text("Total: \(String(format: "%.1f%%", totalMemUsage))")
-                                    .font(.caption)
+                                    .font(.subheadline)
                                     .foregroundStyle(.secondary)
                                     .opacity(0.7)
                                     .monospacedDigit()
@@ -2203,12 +2203,12 @@ struct TabbedStatsView: View {
                         
                         HStack(spacing: 8) {
                             Text(drive.fileSystem)
-                                .font(.caption)
+                                .font(.subheadline)
                                 .foregroundStyle(.secondary)
                             
                             if drive.isEjectable {
                                 Text("Ejectable")
-                                    .font(.caption)
+                                    .font(.subheadline)
                                     .foregroundStyle(.blue)
                             }
                         }
@@ -2220,11 +2220,11 @@ struct TabbedStatsView: View {
                 
                 HStack {
                     Text("Usage")
-                        .font(.caption)
+                        .font(.subheadline)
                         .foregroundStyle(.secondary)
                     Spacer()
                     Text(String(format: "%.1f%% (%.1f GB / %.1f GB)", usedPercentage, usedSpace, drive.totalSpace))
-                        .font(.caption)
+                        .font(.subheadline)
                         .fontWeight(.medium)
                         .foregroundStyle(.purple)
                 }

@@ -155,7 +155,7 @@ struct EnhancedCardHeaderView: View {
 
             if showBadge && !badgeText.isEmpty {
                 Text(badgeText)
-                    .font(.caption)
+                    .font(.subheadline)
                     .fontWeight(.medium)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 2)
@@ -206,7 +206,7 @@ struct EnhancedCompactStatsCard: View {
                     Spacer()
 
                     Text(title)
-                        .font(.caption)
+                        .font(.subheadline)
                         .fontWeight(.medium)
                         .foregroundStyle(.secondary)
                 }
@@ -221,7 +221,7 @@ struct EnhancedCompactStatsCard: View {
 
                     if !subtitle.isEmpty {
                         Text(subtitle)
-                            .font(.caption2)
+                            .font(.subheadline)
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                     }
@@ -304,7 +304,7 @@ struct GlassProgressView: View {
                 HStack {
                     Spacer()
                     Text("\(Int((value / total) * 100))%")
-                        .font(.caption)
+                        .font(.subheadline)
                         .fontWeight(.medium)
                         .foregroundStyle(color)
                 }

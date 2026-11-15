@@ -27,9 +27,10 @@ enum Theme {
         static let lg: CGFloat = 16
     }
 
-    /// Point sizes for the dropdown's text and SF Symbols. 10pt is the floor.
+    /// Point sizes for the dropdown's text and SF Symbols. 11pt is the floor for
+    /// text; `caption` and `label` share it and differ by weight and colour.
     enum FontSize {
-        static let caption: CGFloat = 10
+        static let caption: CGFloat = 11
         static let label: CGFloat = 11
         static let body: CGFloat = 12
         static let headline: CGFloat = 13

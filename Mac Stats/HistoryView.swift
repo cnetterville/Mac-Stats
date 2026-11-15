@@ -211,7 +211,7 @@ struct HistoryView: View {
     private func summaryItem(_ label: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(label)
-                .font(.caption)
+                .font(.subheadline)
                 .foregroundStyle(.secondary)
             Text(value)
                 .font(.title3.weight(.semibold))
@@ -269,7 +269,7 @@ struct HistoryView: View {
                                 .font(.callout.weight(.semibold))
                                 .monospacedDigit()
                             Text(selected.date.formatted(date: .abbreviated, time: .shortened))
-                                .font(.caption)
+                                .font(.subheadline)
                                 .foregroundStyle(.secondary)
                         }
                         .padding(.horizontal, 8)
@@ -289,7 +289,7 @@ struct HistoryView: View {
         .chartXAxis {
             AxisMarks(values: .automatic(desiredCount: 5)) { _ in
                 AxisValueLabel(format: xAxisFormat)
-                    .font(.caption)
+                    .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
         }
@@ -300,7 +300,7 @@ struct HistoryView: View {
                 AxisValueLabel {
                     if let number = value.as(Double.self) {
                         Text(yAxisLabel(number))
-                            .font(.caption)
+                            .font(.subheadline)
                             .monospacedDigit()
                             .foregroundStyle(.secondary)
                     }

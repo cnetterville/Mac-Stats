@@ -39,17 +39,10 @@ struct Mac_StatsApp: App {
         }
         .menuBarExtraStyle(.window)
 
-        // Main stats window - choice between card-based or tabbed layout
+        // Main stats window
         Window("Mac Stats", id: "main") {
-            Group {
-                if preferences.useTabbedView {
-                    TabbedStatsView()
-                        .environmentObject(imageManager)
-                } else {
-                    CardBasedStatsView()
-                        .environmentObject(imageManager)
-                }
-            }
+            TabbedStatsView()
+                .environmentObject(imageManager)
             .environment(systemMonitor)
             .environmentObject(preferences)
             .environmentObject(ExternalIPManager.shared)
@@ -72,25 +65,17 @@ struct Mac_StatsApp: App {
         }
         .defaultPosition(.center)
 
-        // Settings window
-        Window("Settings", id: "settings") {
+        // A real Settings scene: standard preference tabs, Command-comma, and a
+        // normal window level instead of floating above every other app.
+        Settings {
             SettingsView(statsHistory: statsHistory)
                 .environmentObject(preferences)
                 .environment(systemMonitor)
                 .environmentObject(ExternalIPManager.shared)
                 .environmentObject(wifiManager)
-                .frame(width: 450, height: 600)
                 .onAppear { systemMonitor.viewerDidAppear() }
                 .onDisappear { systemMonitor.viewerDidDisappear() }
-                .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { notification in
-                    // Ensure settings window stays prominent
-                    if let window = notification.object as? NSWindow, window.title == "Settings" {
-                        window.level = .floating
-                    }
-                }
         }
-        .windowResizability(.contentSize)
-        .defaultPosition(.topTrailing)
     }
     
     private func initializeSystemMonitor() {
@@ -159,6 +144,7 @@ enum StatColorScale {
 // New dropdown menu view for the menu bar extra
 struct MenuBarDropdownView: View {
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.openSettings) private var openSettings
     @Environment(SystemMonitor.self) private var systemMonitor
     @EnvironmentObject var preferences: PreferencesManager
     @AppStorage("lastMenuTab") private var selectedTab: MonitorTab = .overview
@@ -258,8 +244,13 @@ struct MenuBarDropdownView: View {
             Group {
                 switch selectedTab {
                 case .overview:
-                    OverviewSectionView(systemDetails: systemDetails)
-                        .environment(systemMonitor)
+                    OverviewSectionView(systemDetails: systemDetails) { tab in
+                        guard visibleTabs.contains(tab) else { return }
+                        withAnimation(.spring(response: 0.3, dampingFraction: 0.82)) {
+                            selectedTab = tab
+                        }
+                    }
+                    .environment(systemMonitor)
                 case .cpu:
                     CPUSectionView(openWindow: openWindow, extras: performanceExtras)
                         .environment(systemMonitor)
@@ -319,7 +310,7 @@ struct MenuBarDropdownView: View {
                     dismissMenu()
                 }
                 FooterIconButton(systemName: "gearshape", help: "Open Settings") {
-                    openWindow(id: "settings")
+                    showSettings()
                     dismissMenu()
                 }
                 FooterIconButton(systemName: "power", help: "Quit Mac Stats", hoverTint: .red) {
@@ -449,7 +440,7 @@ struct MenuBarDropdownView: View {
                     dismissMenu()
                 }
                 FooterIconButton(systemName: "gearshape", help: "Open Settings") {
-                    openWindow(id: "settings")
+                    showSettings()
                     dismissMenu()
                 }
                 FooterIconButton(systemName: "power", help: "Quit Mac Stats", hoverTint: .red) {
@@ -517,6 +508,13 @@ struct MenuBarDropdownView: View {
         let formatter = RelativeDateTimeFormatter()
         formatter.unitsStyle = .abbreviated
         return formatter.localizedString(for: date, relativeTo: Date())
+    }
+
+    /// Mac Stats has no Dock icon, so it has to be made active or the Settings
+    /// window opens behind whatever app is in front.
+    private func showSettings() {
+        NSApp.activate(ignoringOtherApps: true)
+        openSettings()
     }
 
     private func dismissMenu() {
@@ -1630,15 +1628,12 @@ struct NetworkSectionView: View {
                                         .font(.system(size: Theme.FontSize.caption))
                                         .foregroundStyle(.secondary)
                                 }
-
-                                if wifiManager.wifiInfo.linkSpeedMbps > 0 {
-                                    Text(wifiManager.formattedLinkSpeed())
-                                        .font(.system(size: Theme.FontSize.caption, design: .monospaced))
-                                        .foregroundStyle(.secondary)
-                                }
                             }
+                            .lineLimit(1)
 
-                            if !wifiManager.wifiInfo.wifiStandard.isEmpty || !wifiManager.wifiInfo.channelWidth.isEmpty {
+                            // Link speed sits on the second line: the first can't fit it at 11pt.
+                            if !wifiManager.wifiInfo.wifiStandard.isEmpty || !wifiManager.wifiInfo.channelWidth.isEmpty
+                                || wifiManager.wifiInfo.linkSpeedMbps > 0 {
                                 HStack(spacing: 8) {
                                     if !wifiManager.wifiInfo.wifiStandard.isEmpty {
                                         Text(wifiManager.wifiInfo.wifiStandard)
@@ -1651,7 +1646,14 @@ struct NetworkSectionView: View {
                                             .font(.system(size: Theme.FontSize.caption))
                                             .foregroundStyle(.secondary)
                                     }
+
+                                    if wifiManager.wifiInfo.linkSpeedMbps > 0 {
+                                        Text(wifiManager.formattedLinkSpeed())
+                                            .font(.system(size: Theme.FontSize.caption, design: .monospaced))
+                                            .foregroundStyle(.secondary)
+                                    }
                                 }
+                                .lineLimit(1)
                             }
                         }
 
@@ -1663,6 +1665,8 @@ struct NetworkSectionView: View {
                             Text("\(wifiManager.wifiInfo.signalStrength) dBm")
                                 .font(.system(size: Theme.FontSize.caption, design: .monospaced))
                                 .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                                .fixedSize()
                         }
                     }
                     .padding(Theme.Spacing.md)
@@ -2671,6 +2675,7 @@ struct NetworkSparklineView: View {
         MetricChart(data: data.map { ($0 * 8) / 1_000_000 }, color: color, minTop: 0.1) { top in
             top >= 10 ? String(format: "%.0f Mbps", top) : String(format: "%.1f Mbps", top)
         }
+        .accessibilityLabel("Network throughput history")
     }
 }
 
@@ -2679,7 +2684,8 @@ struct CPUSparklineView: View {
     let data: [Double]
 
     var body: some View {
-        MetricChart(data: data, color: .blue, fixedDomain: 0...100) { _ in "100%" }
+        MetricChart(data: data, color: .blue, fixedDomain: 0...100) { String(format: "%.0f%%", $0) }
+            .accessibilityLabel("CPU usage history")
     }
 }
 
@@ -2693,6 +2699,7 @@ struct PowerSparklineView: View {
         MetricChart(data: data, color: .orange, fixedDomain: 0...top) { top in
             String(format: "%.0f W", top)
         }
+        .accessibilityLabel("Power history")
     }
 }
 
@@ -2701,7 +2708,8 @@ struct MemorySparklineView: View {
     let data: [Double]
 
     var body: some View {
-        MetricChart(data: data, color: .purple, fixedDomain: 0...100) { _ in "100%" }
+        MetricChart(data: data, color: .purple, fixedDomain: 0...100) { String(format: "%.0f%%", $0) }
+            .accessibilityLabel("Memory usage history")
     }
 }
 
@@ -2714,6 +2722,7 @@ struct GenericSparklineView: View {
         MetricChart(data: data, color: color, minTop: 0.1) { top in
             top >= 10 ? String(format: "%.0f MB/s", top) : String(format: "%.1f MB/s", top)
         }
+        .accessibilityLabel("Disk throughput history")
     }
 }
 
@@ -3215,9 +3224,10 @@ struct PowerSectionView: View {
 // Overview Section - at-a-glance dashboard across all subsystems
 struct OverviewSectionView: View {
     @Environment(SystemMonitor.self) private var systemMonitor
-    @Environment(\.colorScheme) private var colorScheme
     @EnvironmentObject var preferences: PreferencesManager
     let systemDetails: SystemDetailsMonitor
+    /// Jumps the dropdown to a tile's detail tab.
+    var onSelectTab: (MenuBarDropdownView.MonitorTab) -> Void = { _ in }
 
     private var memPercent: Double {
         guard systemMonitor.memoryUsage.total > 0 else { return 0 }
@@ -3255,9 +3265,12 @@ struct OverviewSectionView: View {
                 Spacer()
 
                 VStack(alignment: .trailing, spacing: 3) {
-                    Text(systemMonitor.systemInfo.macOSVersion)
+                    // Short form; the full version string with the build number is
+                    // in the main window's System tab.
+                    Text(shortOSVersion)
                         .font(.system(size: Theme.FontSize.caption, weight: .medium))
                         .foregroundStyle(.secondary)
+                        .lineLimit(1)
                     HStack(spacing: 3) {
                         Image(systemName: "clock")
                             .font(.system(size: Theme.FontSize.caption))
@@ -3428,42 +3441,58 @@ struct OverviewSectionView: View {
     private func overviewTile(_ tile: OverviewTileID) -> some View {
         switch tile {
         case .cpu:
-            overviewMetric(icon: tile.icon, label: "CPU",
-                           value: "\(Int(systemMonitor.cpuUsage))%",
-                           subtitle: "\(ProcessInfo.processInfo.processorCount) cores",
-                           color: cpuColor(systemMonitor.cpuUsage))
+            metricTile(icon: tile.icon, label: "CPU",
+                       value: "\(Int(systemMonitor.cpuUsage))%",
+                       subtitle: "\(ProcessInfo.processInfo.processorCount) cores",
+                       color: cpuColor(systemMonitor.cpuUsage),
+                       trend: .history(systemMonitor.cpuHistory, domain: 0...100),
+                       tab: .cpu)
         case .memory:
-            overviewMetric(icon: tile.icon, label: tile.label,
-                           value: "\(Int(memPercent))%",
-                           subtitle: String(format: "%.0f / %.0f GB", systemMonitor.memoryUsage.used, systemMonitor.memoryUsage.total),
-                           color: memColor(memPercent))
+            metricTile(icon: tile.icon, label: tile.label,
+                       value: "\(Int(memPercent))%",
+                       subtitle: String(format: "%.0f / %.0f GB", systemMonitor.memoryUsage.used, systemMonitor.memoryUsage.total),
+                       color: memColor(memPercent),
+                       trend: .history(systemMonitor.memoryHistory, domain: 0...100),
+                       tab: .memory)
         case .disk:
-            overviewMetric(icon: tile.icon, label: tile.label,
-                           value: "\(Int(diskPercent))%",
-                           subtitle: "\(gbString(systemMonitor.diskUsage.free)) free",
-                           color: Self.mockupPurple)
-        case .download:
-            let rate = networkRate(systemMonitor.networkUsage.download)
-            overviewMetric(icon: tile.icon, label: tile.label, value: rate.value, unit: rate.unit,
-                           subtitle: interfaceName, color: .primary)
-        case .upload:
-            let rate = networkRate(systemMonitor.networkUsage.upload)
-            overviewMetric(icon: tile.icon, label: tile.label, value: rate.value, unit: rate.unit,
-                           subtitle: interfaceName, color: .primary)
+            // Coloured by how full the disk is, like CPU and Memory, so a nearly
+            // full disk no longer looks the same as an empty one.
+            metricTile(icon: tile.icon, label: tile.label,
+                       value: "\(Int(diskPercent))%",
+                       subtitle: "\(gbString(systemMonitor.diskUsage.free)) free",
+                       color: diskColor(diskPercent),
+                       trend: .level(diskPercent / 100),
+                       spokenValue: "\(Int(diskPercent)) percent used",
+                       tab: .disk)
+        case .network:
+            let down = networkRate(systemMonitor.networkUsage.download)
+            let up = networkRate(systemMonitor.networkUsage.upload)
+            OverviewTile(icon: tile.icon, label: tile.label,
+                         lines: [.init(symbol: "arrow.down", value: down.value, unit: down.unit),
+                                 .init(symbol: "arrow.up", value: up.value, unit: up.unit)],
+                         subtitle: interfaceName, color: .primary,
+                         trend: .history(systemMonitor.downloadHistory),
+                         spokenValue: "Download \(down.value) \(down.unit), upload \(up.value) \(up.unit)",
+                         destination: "Network") { onSelectTab(.network) }
         case .power:
-            overviewMetric(icon: tile.icon, label: tile.label,
-                           value: "\(Int(totalWatts))W",
-                           subtitle: systemMonitor.dcInPower > 0 ? "DC in" : "System",
-                           color: Self.mockupYellow)
+            metricTile(icon: tile.icon, label: tile.label,
+                       value: "\(Int(totalWatts))W",
+                       subtitle: systemMonitor.dcInPower > 0 ? "DC in" : "System",
+                       color: systemMonitor.thermalProfile.powerColor(totalWatts),
+                       trend: .history(systemMonitor.powerHistory),
+                       spokenValue: "\(Int(totalWatts)) watts",
+                       tab: .power)
         case .battery:
             let battery = systemMonitor.batteryInfo
             if battery.present {
                 let pct = battery.chargeLevel
-                overviewMetric(icon: battery.isCharging ? "bolt.fill" : "battery.100",
-                               label: tile.label,
-                               value: "\(Int(pct))%",
-                               subtitle: battery.isCharging ? "Charging" : "On battery",
-                               color: pct < 20 ? .red : pct < 40 ? .orange : .green)
+                metricTile(icon: battery.isCharging ? "bolt.fill" : "battery.100",
+                           label: tile.label,
+                           value: "\(Int(pct))%",
+                           subtitle: battery.isCharging ? "Charging" : "On battery",
+                           color: pct < 20 ? .red : pct < 40 ? .orange : .green,
+                           trend: .level(pct / 100),
+                           tab: .battery)
             } else {
                 cpuTempMetric
             }
@@ -3471,65 +3500,44 @@ struct OverviewSectionView: View {
             cpuTempMetric
         case .fan:
             let rpm = systemMonitor.fanInfo.rpm
-            overviewMetric(icon: tile.icon, label: "Fan",
-                           value: rpm >= 1000 ? String(format: "%.1fk", rpm / 1000) : "\(Int(rpm))",
-                           subtitle: "RPM", color: .teal)
+            metricTile(icon: tile.icon, label: "Fan",
+                       value: rpm >= 1000 ? String(format: "%.1fk", rpm / 1000) : "\(Int(rpm))",
+                       subtitle: "RPM", color: .teal,
+                       trend: .history(systemMonitor.fanHistory),
+                       spokenValue: "\(Int(rpm)) RPM",
+                       tab: .cpu)
         case .uptime:
-            overviewMetric(icon: tile.icon, label: tile.label,
-                           value: formatUptime(systemMonitor.systemInfo.uptime),
-                           subtitle: "Since \(formatBootTime(systemMonitor.systemInfo.bootTime))",
-                           color: .primary)
+            metricTile(icon: tile.icon, label: tile.label,
+                       value: formatUptime(systemMonitor.systemInfo.uptime),
+                       subtitle: "Since \(formatBootTime(systemMonitor.systemInfo.bootTime))",
+                       color: .primary, tab: nil)
         }
     }
 
+    // Temperature and fans live on the CPU tab.
     private var cpuTempMetric: some View {
-        overviewMetric(icon: OverviewTileID.cpuTemp.icon, label: OverviewTileID.cpuTemp.label,
-                       value: formatTemp(systemMonitor.cpuTemperature),
-                       subtitle: "CPU die",
-                       color: systemMonitor.thermalProfile.temperatureColor(systemMonitor.cpuTemperature))
+        metricTile(icon: OverviewTileID.cpuTemp.icon, label: OverviewTileID.cpuTemp.label,
+                   value: formatTemp(systemMonitor.cpuTemperature),
+                   subtitle: "CPU die",
+                   color: systemMonitor.thermalProfile.temperatureColor(systemMonitor.cpuTemperature),
+                   trend: .history(systemMonitor.cpuTemperatureHistory),
+                   tab: .cpu)
     }
 
-    // Fixed identity colors from the layout mockup (mockups/popover-layouts.html).
-    private static let mockupPurple = Color(red: 0xA2 / 255, green: 0x59 / 255, blue: 0xDE / 255)
-    private static let mockupYellow = Color(red: 0xE5 / 255, green: 0xB4 / 255, blue: 0x00 / 255)
+    private var shortOSVersion: String {
+        let version = ProcessInfo.processInfo.operatingSystemVersion
+        let patch = version.patchVersion > 0 ? ".\(version.patchVersion)" : ""
+        return "macOS \(version.majorVersion).\(version.minorVersion)\(patch)"
+    }
 
-    /// Mockup tile: icon + label on top, a large value (optional smaller unit), then a subtitle.
-    private func overviewMetric(icon: String, label: String, value: String, unit: String? = nil,
-                                subtitle: String, color: Color) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 5) {
-                Image(systemName: icon)
-                Text(label)
-                    .lineLimit(1)
-            }
-            .font(.system(size: 10.5, weight: .medium))
-            .foregroundStyle(.secondary)
-
-            HStack(alignment: .firstTextBaseline, spacing: 2) {
-                Text(value)
-                    .font(.system(size: 17, weight: .bold))
-                    .monospacedDigit()
-                    .foregroundStyle(color)
-                if let unit {
-                    Text(unit)
-                        .font(.system(size: Theme.FontSize.caption, weight: .semibold))
-                        .foregroundStyle(.secondary)
-                }
-            }
-            .lineLimit(1)
-            .minimumScaleFactor(0.7)
-
-            Text(subtitle)
-                .font(.system(size: Theme.FontSize.caption))
-                .foregroundStyle(.tertiary)
-                .lineLimit(1)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(10)
-        .background(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(colorScheme == .dark ? Color.white.opacity(0.06) : Color.black.opacity(0.045))
-        )
+    /// A single-value tile. A tile with a tab opens it when clicked.
+    private func metricTile(icon: String, label: String, value: String, subtitle: String, color: Color,
+                            trend: OverviewTileTrend = .none, spokenValue: String? = nil,
+                            tab: MenuBarDropdownView.MonitorTab?) -> some View {
+        OverviewTile(icon: icon, label: label, lines: [.init(value: value)],
+                     subtitle: subtitle, color: color, trend: trend, spokenValue: spokenValue,
+                     destination: tab?.rawValue,
+                     action: tab.map { tab in { onSelectTab(tab) } })
     }
 
     private func networkRate(_ bytesPerSecond: Double) -> (value: String, unit: String) {
@@ -3779,10 +3787,21 @@ struct MenuBarLabelView: View {
     // Reflects the menu bar's own appearance, which the snapshot can't see.
     @Environment(\.colorScheme) private var colorScheme
 
+    private var menuBarSummary: String {
+        var parts = ["Mac Stats", "CPU \(Int(systemMonitor.cpuUsage)) percent"]
+        if systemMonitor.memoryUsage.total > 0 {
+            let memory = systemMonitor.memoryUsage.used / systemMonitor.memoryUsage.total * 100
+            parts.append("memory \(Int(memory)) percent")
+        }
+        return parts.joined(separator: ", ")
+    }
+
     var body: some View {
         Group {
             if let image = imageManager.menuBarImage {
+                // The item is a rendered image, so VoiceOver needs the readings as text.
                 Image(nsImage: image)
+                    .accessibilityLabel(menuBarSummary)
             } else {
                 Text("...")
             }
@@ -3819,6 +3838,10 @@ struct MenuBarLabelView: View {
             
             // Perform the first data load.
             systemMonitor.refreshAllData()
+
+            #if DEBUG
+            DebugSnapshots.runIfRequested(monitor: systemMonitor, preferences: preferences, history: statsHistory)
+            #endif
             
             // Schedule additional updates to ensure image gets refreshed
             // after data has been loaded

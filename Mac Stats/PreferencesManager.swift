@@ -130,16 +130,24 @@ enum MenuBarColorMode: Int, CaseIterable {
 
 /// The metric tiles on the dropdown's Overview tab.
 enum OverviewTileID: String, CaseIterable, Identifiable, Codable {
-    case cpu, memory, disk, download, upload, power, battery, cpuTemp, fan, uptime
+    case cpu, memory, disk, network, power, battery, cpuTemp, fan, uptime
     var id: String { rawValue }
+
+    /// Download and Upload used to be separate tiles; saved layouts that name
+    /// either one map onto the combined Network tile.
+    init?(savedValue: String) {
+        switch savedValue {
+        case "download", "upload": self = .network
+        default: self.init(rawValue: savedValue)
+        }
+    }
 
     var label: String {
         switch self {
         case .cpu: return "CPU"
         case .memory: return "Memory"
         case .disk: return "Disk"
-        case .download: return "Download"
-        case .upload: return "Upload"
+        case .network: return "Network"
         case .power: return "Power"
         case .battery: return "Battery"
         case .cpuTemp: return "CPU Temp"
@@ -153,8 +161,7 @@ enum OverviewTileID: String, CaseIterable, Identifiable, Codable {
         case .cpu: return "cpu.fill"
         case .memory: return "memorychip.fill"
         case .disk: return "internaldrive.fill"
-        case .download: return "arrow.down"
-        case .upload: return "arrow.up"
+        case .network: return "arrow.up.arrow.down"
         case .power: return "bolt.fill"
         case .battery: return "battery.100"
         case .cpuTemp: return "thermometer.medium"
@@ -163,7 +170,7 @@ enum OverviewTileID: String, CaseIterable, Identifiable, Codable {
         }
     }
 
-    static let defaultEnabled: [OverviewTileID] = [.cpu, .memory, .disk, .download, .power, .battery]
+    static let defaultEnabled: [OverviewTileID] = [.cpu, .memory, .disk, .network, .power, .battery]
 }
 
 enum MenuBarStatID: String, CaseIterable, Identifiable, Codable {
@@ -233,7 +240,6 @@ class PreferencesManager: ObservableObject {
         case networkMonitoringMode = "networkMonitoringMode"
         case autoScaleNetwork = "autoScaleNetwork"
         case temperatureUnit = "temperatureUnit"
-        case useTabbedView = "useTabbedView"
         case menuBarStatOrder = "menuBarStatOrder"
         // Mailjet settings
         case mailjetEmailEnabled = "mailjetEmailEnabled"
@@ -286,7 +292,6 @@ class PreferencesManager: ObservableObject {
     @Published var networkMonitoringMode: NetworkMonitoringMode = .interface
     @Published var autoScaleNetwork: Bool = true
     @Published var temperatureUnit: TemperatureUnit = .celsius
-    @Published var useTabbedView: Bool = false  // New preference for view style
     @Published var menuBarStatOrder: [MenuBarStatID] = MenuBarStatID.allCases
     
     // Mailjet Email Notification Settings
@@ -323,14 +328,56 @@ class PreferencesManager: ObservableObject {
     init() {
         loadUserDefaults()
         
-        // Retrieve credentials from Keychain
-        mailjetAPIKey = KeychainHelper.load(key: "mailjetAPIKey") ?? ""
-        mailjetAPISecret = KeychainHelper.load(key: "mailjetAPISecret") ?? ""
+        #if DEBUG
+        let isSnapshotRun = CommandLine.arguments.contains("--snapshots")
+        #else
+        let isSnapshotRun = false
+        #endif
+
+        if isSnapshotRun {
+            // A snapshot run (see DebugSnapshots) only draws the UI: it never sends
+            // mail, touches the Keychain, or registers itself as a login item.
+            mailjetEmailEnabled = false
+            launchAtStartup = false
+        } else {
+            // Retrieve credentials from Keychain
+            mailjetAPIKey = KeychainHelper.load(key: "mailjetAPIKey") ?? ""
+            mailjetAPISecret = KeychainHelper.load(key: "mailjetAPISecret") ?? ""
+        }
         
         // Setup observers for automatic saving
         setupChangeObservers()
     }
     
+    // MARK: - Menu bar stat helpers
+
+    /// The on/off preference behind each menu bar stat.
+    func menuBarEnabledKeyPath(_ stat: MenuBarStatID) -> ReferenceWritableKeyPath<PreferencesManager, Bool> {
+        switch stat {
+        case .cpu:      return \.showMenuBarCPU
+        case .memory:   return \.showMenuBarMemory
+        case .disk:     return \.showMenuBarDisk
+        case .network:  return \.showMenuBarNetwork
+        case .uptime:   return \.showMenuBarUptime
+        case .power:    return \.showMenuBarPower
+        case .cpuTemp:  return \.showMenuBarCPUTemp
+        case .fanSpeed: return \.showMenuBarFanSpeed
+        case .battery:  return \.showMenuBarBattery
+        }
+    }
+
+    /// The mini-chart preference for stats that can draw one; nil for the rest.
+    func menuBarChartKeyPath(_ stat: MenuBarStatID) -> ReferenceWritableKeyPath<PreferencesManager, Bool>? {
+        switch stat {
+        case .cpu:      return \.showMenuBarCPUChart
+        case .memory:   return \.showMenuBarMemChart
+        case .power:    return \.showMenuBarPowerChart
+        case .cpuTemp:  return \.showMenuBarTempChart
+        case .fanSpeed: return \.showMenuBarFanChart
+        case .disk, .network, .uptime, .battery: return nil
+        }
+    }
+
     private func updateLaunchAtStartupSetting() {
         if #available(macOS 13.0, *) {
             if launchAtStartup {
@@ -393,7 +440,6 @@ class PreferencesManager: ObservableObject {
         UserDefaults.standard.set(networkMonitoringMode.rawValue, forKey: Keys.networkMonitoringMode.rawValue)
         UserDefaults.standard.set(autoScaleNetwork, forKey: Keys.autoScaleNetwork.rawValue)
         UserDefaults.standard.set(temperatureUnit.rawValue, forKey: Keys.temperatureUnit.rawValue)
-        UserDefaults.standard.set(useTabbedView, forKey: Keys.useTabbedView.rawValue)
         if let data = try? JSONEncoder().encode(menuBarStatOrder) {
             UserDefaults.standard.set(data, forKey: Keys.menuBarStatOrder.rawValue)
         }
@@ -448,13 +494,19 @@ class PreferencesManager: ObservableObject {
         menuBarColorMode = MenuBarColorMode(rawValue: UserDefaults.standard.integer(forKey: Keys.menuBarColorMode.rawValue)) ?? .status
         menuBarRotationInterval = UserDefaults.standard.double(forKey: Keys.menuBarRotationInterval.rawValue) != 0 ? UserDefaults.standard.double(forKey: Keys.menuBarRotationInterval.rawValue) : 5.0
         dropdownNavigationStyle = (UserDefaults.standard.object(forKey: Keys.dropdownNavigationStyle.rawValue) as? Int).flatMap(DropdownNavigationStyle.init(rawValue:)) ?? .sidebar
+        // Decoded as plain strings so a layout saved before Download/Upload were
+        // merged still loads instead of failing on the retired names.
         if let data = UserDefaults.standard.data(forKey: Keys.overviewTileOrder.rawValue),
-           var order = try? JSONDecoder().decode([OverviewTileID].self, from: data) {
+           let saved = try? JSONDecoder().decode([String].self, from: data) {
+            var order: [OverviewTileID] = []
+            for tile in saved.compactMap(OverviewTileID.init(savedValue:)) where !order.contains(tile) {
+                order.append(tile)
+            }
             for tile in OverviewTileID.allCases where !order.contains(tile) { order.append(tile) }
             overviewTileOrder = order
         }
         if let raw = UserDefaults.standard.stringArray(forKey: Keys.overviewEnabledTiles.rawValue) {
-            overviewEnabledTiles = Set(raw.compactMap(OverviewTileID.init(rawValue:)))
+            overviewEnabledTiles = Set(raw.compactMap(OverviewTileID.init(savedValue:)))
         }
         showOverviewTimeMachine = UserDefaults.standard.object(forKey: Keys.showOverviewTimeMachine.rawValue) as? Bool ?? true
         showOverviewTopProcesses = UserDefaults.standard.object(forKey: Keys.showOverviewTopProcesses.rawValue) as? Bool ?? true
@@ -467,7 +519,6 @@ class PreferencesManager: ObservableObject {
         networkMonitoringMode = NetworkMonitoringMode(rawValue: UserDefaults.standard.integer(forKey: Keys.networkMonitoringMode.rawValue)) ?? .interface
         autoScaleNetwork = UserDefaults.standard.object(forKey: Keys.autoScaleNetwork.rawValue) as? Bool ?? true
         temperatureUnit = TemperatureUnit(rawValue: UserDefaults.standard.integer(forKey: Keys.temperatureUnit.rawValue)) ?? .celsius
-        useTabbedView = UserDefaults.standard.bool(forKey: Keys.useTabbedView.rawValue)
         if let data = UserDefaults.standard.data(forKey: Keys.menuBarStatOrder.rawValue),
            var order = try? JSONDecoder().decode([MenuBarStatID].self, from: data) {
             // Append any newly added stats missing from the saved order
@@ -548,7 +599,6 @@ class PreferencesManager: ObservableObject {
         // Group 5: Temperature and UI preferences
         let uiPublishers = Publishers.MergeMany([
             $temperatureUnit.map { _ in () }.eraseToAnyPublisher(),
-            $useTabbedView.map { _ in () }.eraseToAnyPublisher(),
             $menuBarStatOrder.map { _ in () }.eraseToAnyPublisher()
         ])
         

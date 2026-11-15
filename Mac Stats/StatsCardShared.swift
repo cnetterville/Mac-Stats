@@ -25,11 +25,11 @@ struct StatsProcessRow: View {
             HStack(spacing: 6) {
                 Image(systemName: getProcessIcon(for: process.name))
                     .foregroundStyle(getProcessIconColor(for: process.name))
-                    .font(.caption)
+                    .font(.subheadline)
                     .frame(width: 12)
 
                 Text(process.name)
-                    .font(.caption)
+                    .font(.subheadline)
                     .lineLimit(1)
                     .truncationMode(.tail)
             }
@@ -37,7 +37,7 @@ struct StatsProcessRow: View {
             Spacer()
 
             Text(processValueText(process: process, isCPUView: isCPUView))
-                .font(.caption)
+                .font(.subheadline)
                 .fontWeight(.semibold)
                 .monospacedDigit()
                 .foregroundStyle(usageColor(for: isCPUView ? process.cpuUsage : process.memoryUsage,

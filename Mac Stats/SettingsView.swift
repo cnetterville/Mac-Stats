@@ -7,276 +7,337 @@
 
 import SwiftUI
 
+/// The Settings window: one tab per area, so no tab is a long scroll.
 struct SettingsView: View {
-    @EnvironmentObject var preferences: PreferencesManager
-    @Environment(SystemMonitor.self) private var systemMonitor
-    @Environment(\.openWindow) private var openWindow
-    @EnvironmentObject var externalIPManager: ExternalIPManager
     let statsHistory: StatsHistoryLogger
-
 
     @State private var isTestingEmail = false
     @State private var testResultMessage = ""
     @State private var testResultColor: Color = .primary
     @State private var selectedTab: SettingsTab = .general
-    
-    // Enum to track tabs
+
     enum SettingsTab: Int, Hashable {
-        case general = 0
-        case network = 1
-        case notifications = 2
+        case general, menuBar, dropdown, network, notifications
     }
-    
+
     var body: some View {
         TabView(selection: $selectedTab) {
-            Form {
-                Section("Main Window Style") {
-                    Picker("Layout", selection: $preferences.useTabbedView) {
-                        Text("Cards").tag(false)
-                        Text("Tabbed").tag(true)
-                    }
-                    .pickerStyle(.segmented)
-                }
+            GeneralSettingsView(statsHistory: statsHistory)
+                .tabItem { Label("General", systemImage: "gear") }
+                .tag(SettingsTab.general)
 
-                Section("Temperature Unit") {
-                    Picker("Temperature Unit", selection: $preferences.temperatureUnit) {
-                        Text("Celsius (°C)").tag(TemperatureUnit.celsius)
-                        Text("Fahrenheit (°F)").tag(TemperatureUnit.fahrenheit)
-                    }
-                    .pickerStyle(.segmented)
-                    .animation(nil, value: preferences.temperatureUnit)
-                }
+            MenuBarSettingsView()
+                .tabItem { Label("Menu Bar", systemImage: "menubar.rectangle") }
+                .tag(SettingsTab.menuBar)
 
-                Section("Stats History") {
-                    HStack {
-                        Text("Logged Samples")
-                        Spacer()
-                        Text("\(statsHistory.rowCount)")
-                            .foregroundStyle(.secondary)
-                            .monospacedDigit()
-                    }
-                    Text("Mac Stats quietly logs CPU, memory, disk, temperature, power, and battery once a minute to a CSV file, even when no window is open — up to about two weeks of history.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    HStack {
-                        Button("View History…") {
-                            openWindow(id: "history")
-                        }
-                        Button("Reveal in Finder") {
-                            statsHistory.revealInFinder()
-                        }
-                        Button("Export…") {
-                            statsHistory.exportCopy { _ in }
-                        }
-                    }
-                }
+            DropdownSettingsView()
+                .tabItem { Label("Dropdown", systemImage: "rectangle.grid.2x2") }
+                .tag(SettingsTab.dropdown)
 
-                Section("Menu Bar Style") {
-                    Picker("Display", selection: $preferences.menuBarDisplayMode) {
-                        ForEach(MenuBarDisplayMode.allCases, id: \.self) { mode in
-                            Text(mode.name).tag(mode)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    switch preferences.menuBarDisplayMode {
-                    case .all:
-                        EmptyView()
-                    case .rotating:
-                        Picker("Rotate Every", selection: $preferences.menuBarRotationInterval) {
-                            Text("3 seconds").tag(3.0)
-                            Text("5 seconds").tag(5.0)
-                            Text("10 seconds").tag(10.0)
-                        }
-                        Text("Shows one of the stats below at a time, which saves room on Macs with a notch.")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    case .compact:
-                        Text("Shows a single gauge. The needle follows CPU load, and it turns yellow or red when CPU, memory, disk, temperature, or battery needs attention.")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    Picker("Labels", selection: $preferences.menuBarLabelStyle) {
-                        ForEach(MenuBarLabelStyle.allCases, id: \.self) { style in
-                            Text(style.name).tag(style)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    Picker("Colors", selection: $preferences.menuBarColorMode) {
-                        ForEach(MenuBarColorMode.allCases, id: \.self) { mode in
-                            Text(mode.name).tag(mode)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    Picker("Chart Style", selection: $preferences.menuBarChartStyle) {
-                        ForEach(MenuBarChartStyle.allCases, id: \.self) { style in
-                            Text(style.name).tag(style)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                }
-
-                Section("Menu Bar Stats") {
-                    Toggle("Show CPU in Menu Bar", isOn: $preferences.showMenuBarCPU)
-                    if preferences.showMenuBarCPU {
-                        Toggle("  Show CPU Chart", isOn: $preferences.showMenuBarCPUChart)
-                    }
-                    Toggle("Show Memory in Menu Bar", isOn: $preferences.showMenuBarMemory)
-                    if preferences.showMenuBarMemory {
-                        Toggle("  Show Memory Chart", isOn: $preferences.showMenuBarMemChart)
-                    }
-                    Toggle("Show Disk in Menu Bar", isOn: $preferences.showMenuBarDisk)
-                    Toggle("Show Network in Menu Bar", isOn: $preferences.showMenuBarNetwork)
-                    Toggle("Show Uptime in Menu Bar", isOn: $preferences.showMenuBarUptime)
-                    Toggle("Show Power in Menu Bar", isOn: $preferences.showMenuBarPower)
-                    if preferences.showMenuBarPower {
-                        Toggle("  Show Power Chart", isOn: $preferences.showMenuBarPowerChart)
-                    }
-                    Toggle("Show CPU Temp in Menu Bar", isOn: $preferences.showMenuBarCPUTemp)
-                    if preferences.showMenuBarCPUTemp {
-                        Toggle("  Show Temp Chart", isOn: $preferences.showMenuBarTempChart)
-                    }
-                    Toggle("Show Fan Speed in Menu Bar", isOn: $preferences.showMenuBarFanSpeed)
-                    if preferences.showMenuBarFanSpeed {
-                        Toggle("  Show Fan Chart", isOn: $preferences.showMenuBarFanChart)
-                    }
-                    Toggle("Show Battery / Power in Menu Bar", isOn: $preferences.showMenuBarBattery)
-                    if MenuBarIconView.estimatedWidth(preferences: preferences) > 320 {
-                        Label("This many stats may be too wide for the menu bar. On Macs with a notch or many menu bar items, some may be hidden. Try turning off charts or a few stats.",
-                              systemImage: "exclamationmark.triangle.fill")
-                            .font(.caption)
-                            .foregroundStyle(.orange)
-                    }
-                }
-                
-                Section("Menu Bar Order") {
-                    Text("Drag rows to reorder stats in the menu bar")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    List {
-                        ForEach(preferences.menuBarStatOrder) { stat in
-                            HStack(spacing: 10) {
-                                Image(systemName: stat.icon)
-                                    .foregroundStyle(.secondary)
-                                    .frame(width: 20)
-                                Text(stat.label)
-                            }
-                        }
-                        .onMove { from, to in
-                            preferences.menuBarStatOrder.move(fromOffsets: from, toOffset: to)
-                        }
-                    }
-                    .frame(height: 220)
-                }
-
-                Section("Dropdown") {
-                    Picker("Navigation", selection: $preferences.dropdownNavigationStyle) {
-                        ForEach(DropdownNavigationStyle.allCases, id: \.self) { style in
-                            Text(style.name).tag(style)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                }
-
-                Section("Dropdown Overview") {
-                    Text("Choose the tiles on the Overview tab and drag to reorder them. On Macs without a battery, the Battery tile shows CPU temperature instead.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    List {
-                        ForEach(preferences.overviewTileOrder) { tile in
-                            Toggle(isOn: overviewTileBinding(tile)) {
-                                Label(tile.label, systemImage: tile.icon)
-                            }
-                        }
-                        .onMove { from, to in
-                            preferences.overviewTileOrder.move(fromOffsets: from, toOffset: to)
-                        }
-                    }
-                    .frame(height: 260)
-                    Toggle("Show Time Machine", isOn: $preferences.showOverviewTimeMachine)
-                    Toggle("Show Top Processes", isOn: $preferences.showOverviewTopProcesses)
-                    Toggle("Show System Details", isOn: $preferences.showOverviewSystem)
-                }
-
-                Section("Update Interval") {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("General Stats Refresh")
-                            .font(.headline)
-                        
-                        Slider(value: $preferences.updateInterval, in: 1...10, step: 0.5) {
-                            Text("Update Interval")
-                        } minimumValueLabel: {
-                            Text("1s")
-                        } maximumValueLabel: {
-                            Text("10s")
-                        }
-                        
-                        Text("Refresh every \(String(format: "%.1f", preferences.updateInterval)) seconds")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Power Consumption Refresh")
-                            .font(.headline)
-                        
-                        Slider(value: $preferences.powerUpdateInterval, in: 5...300, step: 5) {
-                            Text("Power Update Interval")
-                        } minimumValueLabel: {
-                            Text("5s")
-                        } maximumValueLabel: {
-                            Text("300s")
-                        }
-                        
-                        Text("Refresh macmon power data every \(Int(preferences.powerUpdateInterval)) seconds")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                
-                Section("Startup") {
-                    Toggle("Launch at Startup", isOn: $preferences.launchAtStartup)
-                }
-                
-                Section("App Information") {
-                    HStack {
-                        Text("Version")
-                        Spacer()
-                        Text(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "Unknown")
-                            .foregroundStyle(.secondary)
-                    }
-                    
-                    HStack {
-                        Text("Build")
-                        Spacer()
-                        Text(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "Unknown")
-                            .foregroundStyle(.secondary)
-                    }
-                }
-            }
-            .formStyle(.grouped)
-            .tabItem {
-                Label("General", systemImage: "gear")
-            }
-            .tag(SettingsTab.general)
-            
             NetworkSettingsView()
-                .tabItem {
-                    Label("Network", systemImage: "network")
-                }
+                .tabItem { Label("Network", systemImage: "network") }
                 .tag(SettingsTab.network)
-            
+
             NotificationSettingsView(
                 isTestingEmail: $isTestingEmail,
                 testResultMessage: $testResultMessage,
                 testResultColor: $testResultColor
             )
-            .tabItem {
-                Label("Notifications", systemImage: "bell")
-            }
+            .tabItem { Label("Notifications", systemImage: "bell") }
             .tag(SettingsTab.notifications)
         }
-        .padding()
-        .frame(minWidth: 400, minHeight: 300)
+        .frame(width: 520, height: 600)
+    }
+}
+
+// MARK: - General
+
+struct GeneralSettingsView: View {
+    @EnvironmentObject var preferences: PreferencesManager
+    @Environment(\.openWindow) private var openWindow
+    let statsHistory: StatsHistoryLogger
+
+    var body: some View {
+        Form {
+            Section("Startup") {
+                Toggle("Launch at Startup", isOn: $preferences.launchAtStartup)
+            }
+
+            Section("Units") {
+                Picker("Temperature", selection: $preferences.temperatureUnit) {
+                    Text("Celsius (°C)").tag(TemperatureUnit.celsius)
+                    Text("Fahrenheit (°F)").tag(TemperatureUnit.fahrenheit)
+                }
+                .pickerStyle(.segmented)
+                .animation(nil, value: preferences.temperatureUnit)
+            }
+
+            Section("Update Interval") {
+                VStack(alignment: .leading, spacing: 6) {
+                    LabeledContent("General Stats") {
+                        Text("Every \(String(format: "%.1f", preferences.updateInterval)) seconds")
+                            .monospacedDigit()
+                    }
+                    Slider(value: $preferences.updateInterval, in: 1...10, step: 0.5) {
+                        Text("General stats update interval")
+                    } minimumValueLabel: {
+                        Text("1s")
+                    } maximumValueLabel: {
+                        Text("10s")
+                    }
+                    .labelsHidden()
+                }
+
+                VStack(alignment: .leading, spacing: 6) {
+                    LabeledContent("Power Consumption") {
+                        Text("Every \(Int(preferences.powerUpdateInterval)) seconds")
+                            .monospacedDigit()
+                    }
+                    Slider(value: $preferences.powerUpdateInterval, in: 5...300, step: 5) {
+                        Text("Power consumption update interval")
+                    } minimumValueLabel: {
+                        Text("5s")
+                    } maximumValueLabel: {
+                        Text("300s")
+                    }
+                    .labelsHidden()
+                }
+            }
+
+            Section("Stats History") {
+                LabeledContent("Logged Samples") {
+                    Text("\(statsHistory.rowCount)")
+                        .monospacedDigit()
+                }
+                Text("Mac Stats quietly logs CPU, memory, disk, temperature, power, and battery once a minute to a CSV file, even when no window is open — up to about two weeks of history.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                HStack {
+                    Button("View History…") {
+                        openWindow(id: "history")
+                    }
+                    Button("Reveal in Finder") {
+                        statsHistory.revealInFinder()
+                    }
+                    Button("Export…") {
+                        statsHistory.exportCopy { _ in }
+                    }
+                }
+            }
+
+            Section("About") {
+                LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "Unknown")
+                LabeledContent("Build", value: Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "Unknown")
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+// MARK: - Menu Bar
+
+struct MenuBarSettingsView: View {
+    @EnvironmentObject var preferences: PreferencesManager
+    @Environment(SystemMonitor.self) private var systemMonitor
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        Form {
+            Section {
+                preview
+            } header: {
+                Text("Preview")
+            } footer: {
+                if MenuBarIconView.estimatedWidth(preferences: preferences) > 320 {
+                    Label("This many stats may be too wide for the menu bar. On Macs with a notch or many menu bar items, some may be hidden. Try turning off charts or a few stats.",
+                          systemImage: "exclamationmark.triangle.fill")
+                        .font(.subheadline)
+                        .foregroundStyle(.orange)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+
+            Section("Style") {
+                Picker("Display", selection: $preferences.menuBarDisplayMode) {
+                    ForEach(MenuBarDisplayMode.allCases, id: \.self) { mode in
+                        Text(mode.name).tag(mode)
+                    }
+                }
+                .pickerStyle(.segmented)
+                switch preferences.menuBarDisplayMode {
+                case .all:
+                    EmptyView()
+                case .rotating:
+                    Picker("Rotate Every", selection: $preferences.menuBarRotationInterval) {
+                        Text("3 seconds").tag(3.0)
+                        Text("5 seconds").tag(5.0)
+                        Text("10 seconds").tag(10.0)
+                    }
+                    Text("Shows one of the stats below at a time, which saves room on Macs with a notch.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                case .compact:
+                    Text("Shows a single gauge. The needle follows CPU load, and it turns yellow or red when CPU, memory, disk, temperature, or battery needs attention.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+                Picker("Labels", selection: $preferences.menuBarLabelStyle) {
+                    ForEach(MenuBarLabelStyle.allCases, id: \.self) { style in
+                        Text(style.name).tag(style)
+                    }
+                }
+                .pickerStyle(.segmented)
+                Picker("Colors", selection: $preferences.menuBarColorMode) {
+                    ForEach(MenuBarColorMode.allCases, id: \.self) { mode in
+                        Text(mode.name).tag(mode)
+                    }
+                }
+                .pickerStyle(.segmented)
+                Picker("Chart Style", selection: $preferences.menuBarChartStyle) {
+                    ForEach(MenuBarChartStyle.allCases, id: \.self) { style in
+                        Text(style.name).tag(style)
+                    }
+                }
+                .pickerStyle(.segmented)
+            }
+
+            Section {
+                List {
+                    ForEach(preferences.menuBarStatOrder) { stat in
+                        statRow(stat)
+                    }
+                    .onMove { from, to in
+                        preferences.menuBarStatOrder.move(fromOffsets: from, toOffset: to)
+                    }
+                }
+                .frame(height: 262)
+            } header: {
+                Text("Stats")
+            } footer: {
+                Text("Turn stats on or off and drag to set their order in the menu bar.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    /// One stat: name, its mini-chart option when it has one, and the on/off switch.
+    private func statRow(_ stat: MenuBarStatID) -> some View {
+        let isOn = binding(preferences.menuBarEnabledKeyPath(stat))
+        return HStack(spacing: 10) {
+            Label(stat.label, systemImage: stat.icon)
+                .foregroundStyle(isOn.wrappedValue ? .primary : .secondary)
+            Spacer()
+            if let chartKeyPath = preferences.menuBarChartKeyPath(stat), isOn.wrappedValue {
+                Toggle("Chart", isOn: binding(chartKeyPath))
+                    .toggleStyle(.checkbox)
+                    .accessibilityLabel("\(stat.label) chart")
+            }
+            Toggle(stat.label, isOn: isOn)
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .controlSize(.small)
+        }
+    }
+
+    private func binding(_ keyPath: ReferenceWritableKeyPath<PreferencesManager, Bool>) -> Binding<Bool> {
+        Binding(
+            get: { preferences[keyPath: keyPath] },
+            set: { preferences[keyPath: keyPath] = $0 }
+        )
+    }
+
+    /// The menu bar item drawn live on a strip that stands in for the menu bar,
+    /// so every style and stat change is visible without leaving Settings.
+    private var preview: some View {
+        let isLight = colorScheme == .light
+        return ViewThatFits(in: .horizontal) {
+            previewItem(isLight: isLight)
+            ScrollView(.horizontal, showsIndicators: false) {
+                previewItem(isLight: isLight)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 5)
+        .padding(.horizontal, 10)
+        .background(
+            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                .fill(isLight ? Color.white.opacity(0.7) : Color.black.opacity(0.55))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.1))
+        )
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Menu bar preview")
+    }
+
+    @ViewBuilder
+    private func previewItem(isLight: Bool) -> some View {
+        if preferences.menuBarDisplayMode == .rotating {
+            let interval = max(preferences.menuBarRotationInterval, 1)
+            TimelineView(.periodic(from: .now, by: interval)) { context in
+                MenuBarIconView(isLightBar: isLight,
+                                rotationIndex: Int(context.date.timeIntervalSinceReferenceDate / interval))
+            }
+        } else {
+            MenuBarIconView(isLightBar: isLight)
+        }
+    }
+}
+
+// MARK: - Dropdown
+
+struct DropdownSettingsView: View {
+    @EnvironmentObject var preferences: PreferencesManager
+
+    var body: some View {
+        Form {
+            Section("Navigation") {
+                Picker("Style", selection: $preferences.dropdownNavigationStyle) {
+                    ForEach(DropdownNavigationStyle.allCases, id: \.self) { style in
+                        Text(style.name).tag(style)
+                    }
+                }
+                .pickerStyle(.segmented)
+            }
+
+            Section {
+                List {
+                    ForEach(preferences.overviewTileOrder) { tile in
+                        HStack(spacing: 10) {
+                            Label(tile.label, systemImage: tile.icon)
+                                .foregroundStyle(preferences.overviewEnabledTiles.contains(tile) ? .primary : .secondary)
+                            Spacer()
+                            Toggle(tile.label, isOn: overviewTileBinding(tile))
+                                .labelsHidden()
+                                .toggleStyle(.switch)
+                                .controlSize(.small)
+                        }
+                    }
+                    .onMove { from, to in
+                        preferences.overviewTileOrder.move(fromOffsets: from, toOffset: to)
+                    }
+                }
+                .frame(height: 262)
+            } header: {
+                Text("Overview Tiles")
+            } footer: {
+                Text("Turn tiles on or off and drag to set their order. Click a tile in the dropdown to open its tab. On Macs without a battery, the Battery tile shows CPU temperature instead.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+
+            Section("Overview Cards") {
+                Toggle("Time Machine", isOn: $preferences.showOverviewTimeMachine)
+                Toggle("Top Processes", isOn: $preferences.showOverviewTopProcesses)
+                Toggle("System Details", isOn: $preferences.showOverviewSystem)
+            }
+        }
+        .formStyle(.grouped)
     }
 
     private func overviewTileBinding(_ tile: OverviewTileID) -> Binding<Bool> {
@@ -320,7 +381,7 @@ struct NetworkSettingsView: View {
                     .animation(nil, value: preferences.networkMonitoringMode)
                     
                     Text(preferences.networkMonitoringMode.description)
-                        .font(.caption)
+                        .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -329,9 +390,9 @@ struct NetworkSettingsView: View {
                     HStack {
                         Image(systemName: "info.circle")
                             .foregroundStyle(.blue)
-                            .font(.caption)
+                            .font(.subheadline)
                         Text("Process monitoring may require elevated permissions for detailed data.")
-                            .font(.caption)
+                            .font(.subheadline)
                             .foregroundStyle(.secondary)
                         Spacer()
                     }
@@ -382,15 +443,15 @@ struct NetworkSettingsView: View {
                             Text("Notification Interval")
                         } minimumValueLabel: {
                             Text("1m")
-                                .font(.caption2)
+                                .font(.subheadline)
                         } maximumValueLabel: {
                             Text("60m")
-                                .font(.caption2)
+                                .font(.subheadline)
                         }
                         .disabled(!preferences.ipChangeNotificationEnabled)
                         
                         Text("Minimum time between notifications to prevent spam")
-                            .font(.caption)
+                            .font(.subheadline)
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -412,21 +473,21 @@ struct NetworkSettingsView: View {
                             Text("Check Interval")
                         } minimumValueLabel: {
                             Text("5m")
-                                .font(.caption2)
+                                .font(.subheadline)
                         } maximumValueLabel: {
                             Text("2h")
-                                .font(.caption2)
+                                .font(.subheadline)
                         }
                         
                         Text("Automatically checks for IP changes at the specified interval")
-                            .font(.caption)
+                            .font(.subheadline)
                             .foregroundStyle(.secondary)
                     }
                 }
                 
                 if preferences.scheduledIPCheckEnabled && !preferences.ipChangeNotificationEnabled {
                     Text("⚠️ Enable IP Change Notifications above to receive alerts when changes are detected")
-                        .font(.caption)
+                        .font(.subheadline)
                         .foregroundStyle(.orange)
                         .padding(.top, 4)
                 }
@@ -596,14 +657,14 @@ struct NotificationSettingsView: View {
                     
                     if !testResultMessage.isEmpty {
                         Text(testResultMessage)
-                            .font(.caption)
+                            .font(.subheadline)
                             .foregroundStyle(testResultColor)
                             .padding(.top, 2)
                     }
                     
                     if !preferences.mailjetToEmail.isEmpty {
                         Text("Notifications will be sent to: \(preferences.mailjetToEmail)")
-                            .font(.caption)
+                            .font(.subheadline)
                             .foregroundStyle(.secondary)
                             .padding(.top, 2)
                     }
@@ -615,11 +676,11 @@ struct NotificationSettingsView: View {
                 
                 if preferences.upsPowerChangeNotificationEnabled && preferences.mailjetEmailEnabled {
                     Text("You will receive email notifications when your UPS switches between AC power and battery power.")
-                        .font(.caption)
+                        .font(.subheadline)
                         .foregroundStyle(.secondary)
                 } else if preferences.upsPowerChangeNotificationEnabled && !preferences.mailjetEmailEnabled {
                     Text("Please enable and configure Mailjet email notifications above to receive UPS power change alerts.")
-                        .font(.caption)
+                        .font(.subheadline)
                         .foregroundStyle(.orange)
                 }
             }
@@ -639,11 +700,11 @@ struct NotificationSettingsView: View {
 
                     if preferences.mailjetEmailEnabled {
                         Text("You will receive an email when a connected Bluetooth keyboard, mouse, trackpad, or other peripheral drops below this battery level.")
-                            .font(.caption)
+                            .font(.subheadline)
                             .foregroundStyle(.secondary)
                     } else {
                         Text("Please enable and configure Mailjet email notifications above to receive low battery alerts.")
-                            .font(.caption)
+                            .font(.subheadline)
                             .foregroundStyle(.orange)
                     }
                 }
@@ -654,11 +715,11 @@ struct NotificationSettingsView: View {
                 
                 if preferences.ipChangeNotificationEnabled && preferences.mailjetEmailEnabled {
                     Text("You will receive email notifications when your external IP address changes.")
-                        .font(.caption)
+                        .font(.subheadline)
                         .foregroundStyle(.secondary)
                 } else if preferences.ipChangeNotificationEnabled && !preferences.mailjetEmailEnabled {
                     Text("Please enable and configure Mailjet email notifications above to receive IP change alerts.")
-                        .font(.caption)
+                        .font(.subheadline)
                         .foregroundStyle(.orange)
                 }
             }

@@ -151,6 +151,11 @@ struct MetricChart: View {
                 .padding(.horizontal, 6)
                 .padding(.top, 3)
         }
+        // Read as one element with the latest reading, rather than a run of
+        // unlabeled marks. Callers add the metric's name as the label.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("History chart")
+        .accessibilityValue(data.last.map { "Latest \(scaleLabel($0)), scale tops out at \(scaleLabel(top))" } ?? "No data yet")
     }
 }
 

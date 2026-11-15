@@ -61,7 +61,7 @@ struct GPUUsageCard: View {
                     Text(extras.hasSampled
                          ? "GPU utilization is not available on this Mac"
                          : "Reading GPU statistics…")
-                        .font(.caption)
+                        .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .padding(.vertical, 4)
                 }
@@ -93,12 +93,12 @@ struct CPUFrequencyCard: View {
                                        color: .mint)
 
                             Text("Average active frequency over the last sample")
-                                .font(.caption2)
+                                .font(.subheadline)
                                 .foregroundStyle(.secondary)
                         }
                     } else {
                         Text("Measuring cluster frequencies…")
-                            .font(.caption)
+                            .font(.subheadline)
                             .foregroundStyle(.secondary)
                             .padding(.vertical, 4)
                     }
@@ -121,7 +121,7 @@ struct CPUFrequencyCard: View {
                     .monospacedDigit()
                     .foregroundStyle(color)
                 Text("/ \(formatMHz(maxValue))")
-                    .font(.caption)
+                    .font(.subheadline)
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
             }
@@ -159,14 +159,14 @@ struct EnergyImpactCard: View {
                         ForEach(extras.topEnergyProcesses) { process in
                             HStack {
                                 Text(process.name)
-                                    .font(.caption)
+                                    .font(.subheadline)
                                     .lineLimit(1)
                                     .truncationMode(.middle)
                                 Spacer()
                                 Text(process.isEstimate
                                      ? String(format: "%.1f%% CPU", process.milliwatts)
                                      : formatPower(process.milliwatts))
-                                    .font(.caption)
+                                    .font(.subheadline)
                                     .monospacedDigit()
                                     .foregroundStyle(.orange)
                             }
@@ -174,7 +174,7 @@ struct EnergyImpactCard: View {
 
                         if !extras.energySupported {
                             Text("Per-process energy metering isn't available on this Mac — ranking by CPU time instead")
-                                .font(.caption2)
+                                .font(.subheadline)
                                 .foregroundStyle(.secondary)
                         }
                     }
@@ -182,7 +182,7 @@ struct EnergyImpactCard: View {
                     Text(extras.hasSampled
                          ? "Collecting energy samples…"
                          : "Reading process activity…")
-                        .font(.caption)
+                        .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .padding(.vertical, 4)
                 }
@@ -225,7 +225,7 @@ struct SSDHealthCard: View {
                     Text(extras.smartSampled
                          ? "No drives with NVMe SMART access found"
                          : "Reading SMART data…")
-                        .font(.caption)
+                        .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .padding(.vertical, 4)
                 }
@@ -248,7 +248,7 @@ struct SSDHealthCard: View {
                         .fill(drive.hasCriticalWarning ? Color.red : Color.green)
                         .frame(width: 8, height: 8)
                     Text(drive.hasCriticalWarning ? "Warning" : "Healthy")
-                        .font(.caption)
+                        .font(.subheadline)
                         .foregroundStyle(drive.hasCriticalWarning ? .red : .green)
                 }
             }
@@ -256,11 +256,11 @@ struct SSDHealthCard: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
                     Text("Life Remaining")
-                        .font(.caption)
+                        .font(.subheadline)
                         .foregroundStyle(.secondary)
                     Spacer()
                     Text("\(drive.lifeRemainingPercent)%")
-                        .font(.caption)
+                        .font(.subheadline)
                         .fontWeight(.semibold)
                         .monospacedDigit()
                         .foregroundStyle(lifeColor(drive.lifeRemainingPercent))
@@ -346,7 +346,7 @@ struct TimeMachineCard: View {
                             }
                         } else if let reason = extras.timeMachine.latestBackupUnavailableReason {
                             Text(reason)
-                                .font(.caption2)
+                                .font(.subheadline)
                                 .foregroundStyle(.secondary)
                         }
                     }
@@ -354,7 +354,7 @@ struct TimeMachineCard: View {
                     Text(extras.timeMachineSampled
                          ? "Time Machine is not configured"
                          : "Checking Time Machine…")
-                        .font(.caption)
+                        .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .padding(.vertical, 4)
                 }
