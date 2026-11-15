@@ -50,9 +50,15 @@ struct MenuBarIconView: View {
     /// Width of the single gauge shown in `.compact` display mode.
     static let compactWidth: CGFloat = 22
 
+    /// Line and bar charts: 2pt of padding each side leaves a 30pt plot, one
+    /// point per sample of the 30-sample history, so both styles show the same
+    /// span of time. 16pt tall is the standard menu bar icon height.
+    static let trendChartSize = CGSize(width: 34, height: 16)
+    static let ringChartSize: CGFloat = 16
+
     /// Width of a mini chart: rings are square, line and bar charts are wide.
     static func chartWidth(preferences: PreferencesManager) -> CGFloat {
-        preferences.menuBarChartStyle == .ring ? 16 : 28
+        preferences.menuBarChartStyle == .ring ? ringChartSize : trendChartSize.width
     }
 
     /// Width reserved for a network rate: the longest auto-scaled form, "999.9KB/s",
@@ -351,7 +357,7 @@ struct MenuBarIconView: View {
             }
             .padding(.horizontal, 2)
             .padding(.vertical, 2)
-            .frame(width: 28, height: 16)
+            .frame(width: Self.trendChartSize.width, height: Self.trendChartSize.height)
             .background(sparklineBackdrop())
         case .ring:
             ZStack {
@@ -363,7 +369,7 @@ struct MenuBarIconView: View {
                     .rotationEffect(.degrees(-90))
             }
             .padding(1.5)
-            .frame(width: 16, height: 16)
+            .frame(width: Self.ringChartSize, height: Self.ringChartSize)
         }
     }
 

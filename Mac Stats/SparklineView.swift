@@ -161,20 +161,34 @@ struct MetricChart: View {
 
 // Bar histogram for the menu bar — one vertical bar per sample, newest on the
 // right. Drawn with Canvas rather than Swift Charts to stay crisp at ~16 pt tall.
+//
+// Bars are sized so the whole history fits the width, and snapped to device
+// pixels so nothing lands on a half pixel. With a full history each bar is
+// 1 pt wide and the bars touch: a 1 px gap would leave half the plot empty and
+// make the chart read dim at menu bar size. Gaps return when bars are wider.
 struct BarHistogramView: View {
     let data: [Double]
     let barColor: Color
     var fixedMin: Double? = nil
     var fixedMax: Double? = nil
-    var barWidth: CGFloat = 1.5
-    var barSpacing: CGFloat = 0.5
+    /// Widest a single bar's slot may get when there are only a few samples.
+    var maxSlotWidth: CGFloat = 2
+
+    @Environment(\.displayScale) private var displayScale
 
     var body: some View {
         Canvas { context, size in
-            guard !data.isEmpty else { return }
+            guard !data.isEmpty, size.width > 0 else { return }
 
-            let slot = barWidth + barSpacing
-            let maxBars = max(1, Int((size.width + barSpacing) / slot))
+            let pixel = 1 / max(displayScale, 1)
+            // Whole pixels per sample, so every bar is the same width.
+            let ideal = min(size.width / CGFloat(data.count), maxSlotWidth)
+            let slot = max(pixel, (ideal / pixel).rounded(.down) * pixel)
+            let gap = slot >= 3 * pixel ? pixel : 0
+            let barWidth = slot - gap
+
+            // If the history is longer than the width allows, keep the newest samples.
+            let maxBars = max(1, Int((size.width + gap) / slot))
             let samples = data.suffix(maxBars)
 
             let lo = fixedMin ?? samples.min() ?? 0
@@ -182,17 +196,17 @@ struct BarHistogramView: View {
             let range = max(hi - lo, 0.001)
 
             // Right-align so the newest sample hugs the right edge
-            var x = size.width - CGFloat(samples.count) * slot + barSpacing
+            var x = size.width - CGFloat(samples.count) * slot + gap
             let count = samples.count
             for (index, value) in samples.enumerated() {
                 let fraction = min(max((value - lo) / range, 0), 1)
-                let barHeight = max(1, size.height * CGFloat(fraction))
+                // Heights snap to pixels too; an idle sample still shows one pixel row.
+                let barHeight = max(pixel, (size.height * CGFloat(fraction) / pixel).rounded() * pixel)
                 let rect = CGRect(x: x, y: size.height - barHeight,
                                   width: barWidth, height: barHeight)
                 // Older samples fade so the direction of time reads at a glance.
                 let age = count > 1 ? Double(index) / Double(count - 1) : 1
-                context.fill(Path(roundedRect: rect, cornerRadius: 0.5),
-                             with: .color(barColor.opacity(0.4 + 0.6 * age)))
+                context.fill(Path(rect), with: .color(barColor.opacity(0.4 + 0.6 * age)))
                 x += slot
             }
         }
