@@ -3,9 +3,9 @@
 //  Mac Stats
 //
 //  Debug builds only. Launching with `--snapshots <directory>` renders the
-//  dropdown tabs, the Settings tabs, and the main window to PNG files with live
-//  data and then quits, so layout changes can be checked without clicking
-//  through the app (or when working on this Mac remotely).
+//  dropdown tabs and the Settings tabs to PNG files with live data and then
+//  quits, so layout changes can be checked without clicking through the app
+//  (or when working on this Mac remotely).
 //
 
 #if DEBUG
@@ -66,10 +66,6 @@ enum DebugSnapshots {
                 await render(environment(DropdownSettingsView()), size: settingsSize, scheme: scheme,
                              to: directory.appendingPathComponent("settings-dropdown-\(suffix).png"))
             }
-            await render(environment(TabbedStatsView().environmentObject(MenuBarImageManager())),
-                         size: CGSize(width: 1000, height: 760), scheme: .dark, settle: 3,
-                         to: directory.appendingPathComponent("main-window-dark.png"))
-
             NSApp.terminate(nil)
         }
     }

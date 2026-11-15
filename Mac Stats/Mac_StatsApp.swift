@@ -39,26 +39,6 @@ struct Mac_StatsApp: App {
         }
         .menuBarExtraStyle(.window)
 
-        // Main stats window
-        Window("Mac Stats", id: "main") {
-            TabbedStatsView()
-                .environmentObject(imageManager)
-            .environment(systemMonitor)
-            .environmentObject(preferences)
-            .environmentObject(ExternalIPManager.shared)
-            .environmentObject(wifiManager)
-            .onAppear {
-                // Ensure SystemMonitor is properly initialized when main window appears
-                initializeSystemMonitor()
-                systemMonitor.viewerDidAppear()
-            }
-            .onDisappear {
-                systemMonitor.viewerDidDisappear()
-            }
-        }
-        .windowResizability(.contentSize)
-        .defaultPosition(.center)
-
         Window("History", id: "history") {
             HistoryView(statsHistory: statsHistory)
                 .environmentObject(preferences)
@@ -76,20 +56,6 @@ struct Mac_StatsApp: App {
                 .onAppear { systemMonitor.viewerDidAppear() }
                 .onDisappear { systemMonitor.viewerDidDisappear() }
         }
-    }
-    
-    private func initializeSystemMonitor() {
-        // Set preferences reference
-        systemMonitor.preferences = preferences
-        
-        // Initialize external IP manager
-        ExternalIPManager.shared.setPreferences(preferences)
-        
-        // Initialize WiFi manager
-        wifiManager.refreshWiFiInfo()
-        
-        // Force a data refresh
-        systemMonitor.refreshAllData()
     }
     
     private func setupLaunchAtStartup() {
@@ -301,10 +267,6 @@ struct MenuBarDropdownView: View {
             Spacer(minLength: Theme.Spacing.md)
 
             VStack(spacing: 2) {
-                FooterIconButton(systemName: "macwindow", help: "Open Main Window") {
-                    openWindow(id: "main")
-                    dismissMenu()
-                }
                 FooterIconButton(systemName: "chart.xyaxis.line", help: "Open History") {
                     openWindow(id: "history")
                     dismissMenu()
@@ -431,10 +393,6 @@ struct MenuBarDropdownView: View {
             Spacer(minLength: Theme.Spacing.sm)
 
             HStack(spacing: 2) {
-                FooterIconButton(systemName: "macwindow", help: "Open Main Window") {
-                    openWindow(id: "main")
-                    dismissMenu()
-                }
                 FooterIconButton(systemName: "chart.xyaxis.line", help: "Open History") {
                     openWindow(id: "history")
                     dismissMenu()
@@ -3265,8 +3223,7 @@ struct OverviewSectionView: View {
                 Spacer()
 
                 VStack(alignment: .trailing, spacing: 3) {
-                    // Short form; the full version string with the build number is
-                    // in the main window's System tab.
+                    // Short form of the OS version, without the build number.
                     Text(shortOSVersion)
                         .font(.system(size: Theme.FontSize.caption, weight: .medium))
                         .foregroundStyle(.secondary)
@@ -3387,8 +3344,7 @@ struct OverviewSectionView: View {
                     }
                     // Serial Number and Build were dropped from this quick-glance card —
                     // they're static values that never change between glances, and they
-                    // were adding scroll length to the tab you land on by default. Both
-                    // are still available in the main window (TabbedStatsView's System tab).
+                    // were adding scroll length to the tab you land on by default.
 
                     if !systemDetails.displays.isEmpty {
                         Divider().opacity(0.3)
