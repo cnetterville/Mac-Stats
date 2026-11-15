@@ -54,7 +54,9 @@ enum DebugSnapshots {
                         UserDefaults.standard.set(tab.rawValue, forKey: "lastMenuTab")
                         // Only the Overview is needed in both navigation styles.
                         if style == .topTabs && tab != .overview { continue }
-                        await render(environment(MenuBarDropdownView()), size: nil, scheme: scheme, settle: 2.5,
+                        // The Network tab opens its Wi-Fi list, and a scan takes several seconds.
+                        await render(environment(MenuBarDropdownView()), size: nil, scheme: scheme,
+                                     settle: tab == .network ? 9 : 2.5,
                                      to: directory.appendingPathComponent("dropdown-\(style.name.lowercased().replacingOccurrences(of: " ", with: ""))-\(tab.rawValue.lowercased())-\(suffix).png"))
                     }
                 }

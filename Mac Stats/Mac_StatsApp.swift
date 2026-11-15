@@ -1393,7 +1393,27 @@ struct NetworkSectionView: View {
     @Environment(SystemMonitor.self) private var systemMonitor
     @EnvironmentObject var externalIPManager: ExternalIPManager
     @EnvironmentObject var wifiManager: WiFiManager
+    @StateObject private var wifiSwitcher = WiFiNetworkSwitcher()
     let openWindow: OpenWindowAction
+
+    /// Snapshot runs open the network list so it appears in the render.
+    private var expandsWiFiPicker: Bool {
+        #if DEBUG
+        return DebugSnapshots.isActive
+        #else
+        return false
+        #endif
+    }
+
+    /// The Wi-Fi card reads from WiFiManager; refresh it once a join settles.
+    private func connectWiFiSwitcher() {
+        wifiSwitcher.onConnectionChanged = { [weak wifiManager] in
+            wifiManager?.refreshWiFiInfo()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+                wifiManager?.refreshWiFiInfo()
+            }
+        }
+    }
     
     private var downloadMbps: Double {
         (systemMonitor.networkUsage.download * 8) / 1_000_000 // Convert bytes/s to Mbps
@@ -1577,9 +1597,12 @@ struct NetworkSectionView: View {
                                     }
 
                                     if wifiManager.wifiInfo.linkSpeedMbps > 0 {
+                                        // Proportional font: monospaced didn't fit beside Wi-Fi 6E + 160 MHz.
                                         Text(wifiManager.formattedLinkSpeed())
-                                            .font(.system(size: Theme.FontSize.caption, design: .monospaced))
+                                            .font(.system(size: Theme.FontSize.caption))
+                                            .monospacedDigit()
                                             .foregroundStyle(.secondary)
+                                            .fixedSize()
                                     }
                                 }
                                 .lineLimit(1)
@@ -1599,6 +1622,38 @@ struct NetworkSectionView: View {
                         }
                     }
                     .padding(Theme.Spacing.md)
+
+                    WiFiNetworkPicker(switcher: wifiSwitcher, startsExpanded: expandsWiFiPicker)
+                        .onAppear { connectWiFiSwitcher() }
+                }
+                .background(CardBackground())
+                .padding(.horizontal, Theme.Spacing.lg)
+                .padding(.top, Theme.Spacing.md)
+            } else if wifiManager.wifiInfo.isWiFiEnabled {
+                // Wi-Fi is on but not joined to anything: still offer the picker.
+                VStack(spacing: 0) {
+                    HStack(spacing: 12) {
+                        ZStack {
+                            Circle()
+                                .fill(Color.gray.opacity(0.12))
+                                .frame(width: 40, height: 40)
+                            Image(systemName: "wifi.slash")
+                                .font(.system(size: 18))
+                                .foregroundStyle(.secondary)
+                        }
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("Wi-Fi")
+                                .font(.system(size: Theme.FontSize.headline, weight: .semibold))
+                            Text("Not connected")
+                                .font(.system(size: Theme.FontSize.caption))
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                    }
+                    .padding(Theme.Spacing.md)
+
+                    WiFiNetworkPicker(switcher: wifiSwitcher, startsExpanded: expandsWiFiPicker)
+                        .onAppear { connectWiFiSwitcher() }
                 }
                 .background(CardBackground())
                 .padding(.horizontal, Theme.Spacing.lg)
