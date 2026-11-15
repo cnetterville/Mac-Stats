@@ -65,6 +65,8 @@ enum DebugSnapshots {
                              to: directory.appendingPathComponent("settings-menubar-\(suffix).png"))
                 await render(environment(DropdownSettingsView()), size: settingsSize, scheme: scheme,
                              to: directory.appendingPathComponent("settings-dropdown-\(suffix).png"))
+                await render(environment(ThresholdSettingsView()), size: settingsSize, scheme: scheme,
+                             to: directory.appendingPathComponent("settings-thresholds-\(suffix).png"))
             }
             NSApp.terminate(nil)
         }

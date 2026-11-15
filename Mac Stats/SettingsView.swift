@@ -17,7 +17,7 @@ struct SettingsView: View {
     @State private var selectedTab: SettingsTab = .general
 
     enum SettingsTab: Int, Hashable {
-        case general, menuBar, dropdown, network, notifications
+        case general, menuBar, dropdown, thresholds, network, notifications
     }
 
     var body: some View {
@@ -33,6 +33,10 @@ struct SettingsView: View {
             DropdownSettingsView()
                 .tabItem { Label("Dropdown", systemImage: "rectangle.grid.2x2") }
                 .tag(SettingsTab.dropdown)
+
+            ThresholdSettingsView()
+                .tabItem { Label("Thresholds", systemImage: "gauge.with.dots.needle.67percent") }
+                .tag(SettingsTab.thresholds)
 
             NetworkSettingsView()
                 .tabItem { Label("Network", systemImage: "network") }
@@ -351,6 +355,96 @@ struct DropdownSettingsView: View {
                 }
             }
         )
+    }
+}
+
+// MARK: - Thresholds
+
+struct ThresholdSettingsView: View {
+    @EnvironmentObject var preferences: PreferencesManager
+
+    var body: some View {
+        Form {
+            Section {
+                thresholdRows("CPU", systemImage: "cpu", level: $preferences.thresholds.cpu)
+            } header: {
+                Text("CPU Usage")
+            }
+
+            Section("Memory Used") {
+                thresholdRows("Memory", systemImage: "memorychip", level: $preferences.thresholds.memory)
+            }
+
+            Section {
+                thresholdRows("Disk", systemImage: "internaldrive", level: $preferences.thresholds.disk)
+            } header: {
+                Text("Disk Used")
+            } footer: {
+                Text("These set where a reading changes colour in the menu bar item, the dropdown, and the Overview tiles, and when a tab shows its red alert dot. Temperature and power use limits specific to this Mac model and aren't adjustable.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+
+            Section {
+                Button("Reset to Defaults") {
+                    preferences.thresholds = .default
+                }
+                .disabled(preferences.thresholds == .default)
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    /// Warning and critical sliders for one metric. Moving either one pushes
+    /// the other so critical always stays above warning.
+    @ViewBuilder
+    private func thresholdRows(_ name: String, systemImage: String, level: Binding<StatThresholds.Level>) -> some View {
+        let gap = StatThresholds.minimumGap
+        thresholdSlider("Warning", color: .orange, name: name,
+                        value: Binding(
+                            get: { level.wrappedValue.warning },
+                            set: { newValue in
+                                level.wrappedValue.warning = newValue
+                                if level.wrappedValue.critical < newValue + gap {
+                                    level.wrappedValue.critical = newValue + gap
+                                }
+                            }),
+                        range: StatThresholds.warningRange)
+        thresholdSlider("Critical", color: .red, name: name,
+                        value: Binding(
+                            get: { level.wrappedValue.critical },
+                            set: { newValue in
+                                level.wrappedValue.critical = newValue
+                                if level.wrappedValue.warning > newValue - gap {
+                                    level.wrappedValue.warning = newValue - gap
+                                }
+                            }),
+                        range: StatThresholds.criticalRange)
+    }
+
+    private func thresholdSlider(_ title: String, color: Color, name: String,
+                                 value: Binding<Double>, range: ClosedRange<Double>) -> some View {
+        HStack(spacing: 12) {
+            HStack(spacing: 6) {
+                Circle()
+                    .fill(color)
+                    .frame(width: 8, height: 8)
+                    .accessibilityHidden(true)
+                Text(title)
+            }
+            .frame(width: 90, alignment: .leading)
+
+            Slider(value: value, in: range, step: 5) {
+                Text("\(name) \(title.lowercased()) threshold")
+            }
+            .labelsHidden()
+
+            Text("\(Int(value.wrappedValue))%")
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
+                .frame(width: 40, alignment: .trailing)
+        }
     }
 }
 

@@ -160,27 +160,20 @@ struct MenuBarIconView: View {
 
     // MARK: Compact gauge
 
-    private enum StatusLevel: Int, Comparable {
-        case normal, warning, critical
-        static func < (lhs: Self, rhs: Self) -> Bool { lhs.rawValue < rhs.rawValue }
-    }
-
     /// Worst status across the core metrics, so the single icon still turns
     /// yellow or red when anything needs attention.
-    private var overallStatus: StatusLevel {
+    private var overallStatus: StatStatus {
         let profile = systemMonitor.thermalProfile
-        var levels: [StatusLevel] = []
-
-        let cpu = systemMonitor.cpuUsage
-        levels.append(cpu >= 70 ? .critical : cpu >= 30 ? .warning : .normal)
+        let thresholds = preferences.thresholds
+        var levels: [StatStatus] = [StatColorScale.status(systemMonitor.cpuUsage, thresholds.cpu)]
 
         if systemMonitor.memoryUsage.total > 0 {
             let mem = systemMonitor.memoryUsage.used / systemMonitor.memoryUsage.total * 100
-            levels.append(mem >= 85 ? .critical : mem >= 60 ? .warning : .normal)
+            levels.append(StatColorScale.status(mem, thresholds.memory))
         }
         if systemMonitor.diskUsage.total > 0 {
             let disk = (systemMonitor.diskUsage.total - systemMonitor.diskUsage.free) / systemMonitor.diskUsage.total * 100
-            levels.append(disk >= 90 ? .critical : disk >= 75 ? .warning : .normal)
+            levels.append(StatColorScale.status(disk, thresholds.disk))
         }
 
         let temp = systemMonitor.cpuTemperature
@@ -333,18 +326,18 @@ struct MenuBarIconView: View {
         .monospacedDigit()
     }
 
-    private func cpuUsageColor() -> Color {
-        let usage = systemMonitor.cpuUsage
-        switch usage {
-        case 0..<30:
-            return neutral
-        case 30..<70:
-            return warning
-        case 70...100:
-            return .red
-        default:
-            return neutral
+    /// Menu bar colour for a percentage: the bar's own text colour until the
+    /// user's warning threshold, then yellow, then red at the critical threshold.
+    private func statusColor(_ percent: Double, _ level: StatThresholds.Level) -> Color {
+        switch StatColorScale.status(percent, level) {
+        case .normal:   return neutral
+        case .warning:  return warning
+        case .critical: return .red
         }
+    }
+
+    private func cpuUsageColor() -> Color {
+        statusColor(systemMonitor.cpuUsage, preferences.thresholds.cpu)
     }
 
     @ViewBuilder
@@ -368,11 +361,7 @@ struct MenuBarIconView: View {
     }
 
     private func memUsageColor(_ pct: Double) -> Color {
-        switch pct {
-        case 0..<60: return neutral
-        case 60..<85: return warning
-        default:     return .red
-        }
+        statusColor(pct, preferences.thresholds.memory)
     }
 
     @ViewBuilder
@@ -391,11 +380,7 @@ struct MenuBarIconView: View {
     }
 
     private func diskUsageColor(_ pct: Double) -> Color {
-        switch pct {
-        case 0..<75: return neutral
-        case 75..<90: return warning
-        default:     return .red
-        }
+        statusColor(pct, preferences.thresholds.disk)
     }
 
     @ViewBuilder

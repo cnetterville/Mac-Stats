@@ -74,39 +74,6 @@ struct Mac_StatsApp: App {
     }
 }
 
-// Shared thresholds for the dropdown's CPU/Memory/Disk tabs and the Overview tab.
-// These used to be copy-pasted as separate private functions in each section
-// (CPUSectionView.cpuColor, OverviewSectionView.cpuColor, etc.) — identical today,
-// but nothing enforced that, so a future tweak to one copy could quietly leave the
-// dropdown showing two different colors for the same CPU reading depending on tab.
-enum StatColorScale {
-    static func cpu(_ usage: Double) -> Color {
-        switch usage {
-        case 0..<30: return .green
-        case 30..<60: return .blue
-        case 60..<80: return .orange
-        default: return .red
-        }
-    }
-
-    static func memory(_ percent: Double) -> Color {
-        switch percent {
-        case 0..<50: return .green
-        case 50..<70: return .blue
-        case 70..<85: return .orange
-        default: return .red
-        }
-    }
-
-    static func disk(_ percent: Double) -> Color {
-        switch percent {
-        case 0..<60: return .mint
-        case 60..<80: return .orange
-        default: return .red
-        }
-    }
-}
-
 // New dropdown menu view for the menu bar extra
 struct MenuBarDropdownView: View {
     @Environment(\.openWindow) private var openWindow
@@ -481,20 +448,20 @@ struct MenuBarDropdownView: View {
         }
     }
 
-    // Thresholds mirror StatColorScale's "red" tier so the tab-bar alert dot
+    // Uses the same critical thresholds as StatColorScale, so the tab-bar alert dot
     // agrees with whatever color that same metric is drawn in once you open it.
     private func hasAlert(_ tab: MonitorTab) -> Bool {
         switch tab {
         case .cpu:
-            return systemMonitor.cpuUsage >= 80
+            return systemMonitor.cpuUsage >= preferences.thresholds.cpu.critical
         case .memory:
             guard systemMonitor.memoryUsage.total > 0 else { return false }
             let pct = (systemMonitor.memoryUsage.used / systemMonitor.memoryUsage.total) * 100
-            return pct >= 85
+            return pct >= preferences.thresholds.memory.critical
         case .disk:
             guard systemMonitor.diskUsage.total > 0 else { return false }
             let pct = ((systemMonitor.diskUsage.total - systemMonitor.diskUsage.free) / systemMonitor.diskUsage.total) * 100
-            return pct >= 80
+            return pct >= preferences.thresholds.disk.critical
         case .battery:
             return systemMonitor.batteryInfo.present
                 && !systemMonitor.batteryInfo.isCharging
@@ -871,6 +838,7 @@ struct CPUSectionView: View {
                 } else {
                     ForEach(Array(systemMonitor.topProcesses.prefix(5).enumerated()), id: \.element.id) { index, process in
                         ProcessRowView(process: process, rank: index + 1)
+                            .processActions(pid: process.pid, name: process.name)
                     }
                 }
             }
@@ -1280,6 +1248,7 @@ struct MemorySectionView: View {
                 } else {
                     ForEach(Array(systemMonitor.topMemoryProcesses.prefix(5).enumerated()), id: \.element.id) { index, process in
                         MemoryProcessRowView(process: process, rank: index + 1, totalMemory: systemMonitor.memoryUsage.total)
+                            .processActions(pid: process.pid, name: process.name)
                     }
                 }
             }
@@ -1483,10 +1452,11 @@ struct NetworkSectionView: View {
                                     .font(.system(size: Theme.FontSize.caption, weight: .medium))
                                     .foregroundStyle(.secondary)
                             }
-                            Text(systemMonitor.localIPAddress)
-                                .font(.system(size: Theme.FontSize.headline, weight: .semibold, design: .monospaced))
-                                .foregroundStyle(.primary)
-                                .textSelection(.enabled)
+                            CopyableValue(value: systemMonitor.localIPAddress, name: "Local IP") {
+                                Text(systemMonitor.localIPAddress)
+                                    .font(.system(size: Theme.FontSize.headline, weight: .semibold, design: .monospaced))
+                                    .foregroundStyle(.primary)
+                            }
                             Divider()
                                 .padding(.vertical, 2)
                         }
@@ -1506,10 +1476,11 @@ struct NetworkSectionView: View {
                                 .font(.system(size: Theme.FontSize.headline, weight: .semibold, design: .monospaced))
                                 .foregroundStyle(.primary)
                         } else if !externalIPManager.externalIP.isEmpty {
-                            Text(externalIPManager.externalIP)
-                                .font(.system(size: Theme.FontSize.headline, weight: .semibold, design: .monospaced))
-                                .foregroundStyle(.primary)
-                                .textSelection(.enabled)
+                            CopyableValue(value: externalIPManager.externalIP, name: "External IP") {
+                                Text(externalIPManager.externalIP)
+                                    .font(.system(size: Theme.FontSize.headline, weight: .semibold, design: .monospaced))
+                                    .foregroundStyle(.primary)
+                            }
                         } else {
                             Text("Not Available")
                                 .font(.system(size: Theme.FontSize.headline, weight: .semibold))
@@ -1843,6 +1814,7 @@ struct NetworkSectionView: View {
                 } else {
                     ForEach(Array(systemMonitor.topNetworkProcesses.prefix(5).enumerated()), id: \.element.id) { index, process in
                         NetworkProcessRowView(process: process, rank: index + 1)
+                            .processActions(pid: process.pid, name: process.name)
                     }
                 }
             }
@@ -2174,6 +2146,7 @@ struct DiskSectionView: View {
                 } else {
                     ForEach(Array(systemMonitor.topDiskProcesses.prefix(5).enumerated()), id: \.element.id) { index, process in
                         DiskProcessRowView(process: process, rank: index + 1)
+                            .processActions(pid: process.pid, name: process.name)
                     }
                 }
             }
@@ -3311,6 +3284,7 @@ struct OverviewSectionView: View {
                     }
                     ForEach(Array(systemMonitor.topProcesses.prefix(3).enumerated()), id: \.element.id) { index, process in
                         ProcessRowView(process: process, rank: index + 1)
+                            .processActions(pid: process.pid, name: process.name)
                     }
                 }
                 .padding(.horizontal, Theme.Spacing.lg)
@@ -3332,19 +3306,10 @@ struct OverviewSectionView: View {
                         Spacer()
                     }
 
-                    HStack {
-                        Text("Hostname")
-                            .font(.system(size: Theme.FontSize.caption))
-                            .foregroundStyle(.secondary)
-                        Spacer()
-                        Text(systemDetails.hostname.isEmpty ? "Loading..." : systemDetails.hostname)
-                            .font(.system(size: Theme.FontSize.caption, weight: .medium))
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                    }
-                    // Serial Number and Build were dropped from this quick-glance card —
-                    // they're static values that never change between glances, and they
-                    // were adding scroll length to the tab you land on by default.
+                    // Click any of these to copy it.
+                    systemDetailRow("Hostname", systemDetails.hostname)
+                    systemDetailRow("Serial", systemDetails.serialNumber)
+                    systemDetailRow("Build", systemDetails.buildNumber)
 
                     if !systemDetails.displays.isEmpty {
                         Divider().opacity(0.3)
@@ -3478,6 +3443,28 @@ struct OverviewSectionView: View {
                    color: systemMonitor.thermalProfile.temperatureColor(systemMonitor.cpuTemperature),
                    trend: .history(systemMonitor.cpuTemperatureHistory),
                    tab: .cpu)
+    }
+
+    @ViewBuilder
+    private func systemDetailRow(_ label: String, _ value: String) -> some View {
+        HStack {
+            Text(label)
+                .font(.system(size: Theme.FontSize.caption))
+                .foregroundStyle(.secondary)
+            Spacer()
+            if value.isEmpty {
+                Text("Loading...")
+                    .font(.system(size: Theme.FontSize.caption, weight: .medium))
+                    .foregroundStyle(.secondary)
+            } else {
+                CopyableValue(value: value, name: label) {
+                    Text(value)
+                        .font(.system(size: Theme.FontSize.caption, weight: .medium))
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
+            }
+        }
     }
 
     private var shortOSVersion: String {

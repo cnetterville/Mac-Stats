@@ -241,6 +241,7 @@ class PreferencesManager: ObservableObject {
         case autoScaleNetwork = "autoScaleNetwork"
         case temperatureUnit = "temperatureUnit"
         case menuBarStatOrder = "menuBarStatOrder"
+        case statThresholds = "statThresholds"
         // Mailjet settings
         case mailjetEmailEnabled = "mailjetEmailEnabled"
         case mailjetFromEmail = "mailjetFromEmail"
@@ -293,6 +294,10 @@ class PreferencesManager: ObservableObject {
     @Published var autoScaleNetwork: Bool = true
     @Published var temperatureUnit: TemperatureUnit = .celsius
     @Published var menuBarStatOrder: [MenuBarStatID] = MenuBarStatID.allCases
+    /// Where CPU, memory, and disk readings turn to their warning and critical colours.
+    @Published var thresholds = StatThresholds.default {
+        didSet { StatColorScale.thresholds = thresholds }
+    }
     
     // Mailjet Email Notification Settings
     @Published var mailjetEmailEnabled: Bool = false
@@ -443,6 +448,9 @@ class PreferencesManager: ObservableObject {
         if let data = try? JSONEncoder().encode(menuBarStatOrder) {
             UserDefaults.standard.set(data, forKey: Keys.menuBarStatOrder.rawValue)
         }
+        if let data = try? JSONEncoder().encode(thresholds) {
+            UserDefaults.standard.set(data, forKey: Keys.statThresholds.rawValue)
+        }
         
         // Mailjet email notification settings
         UserDefaults.standard.set(mailjetEmailEnabled, forKey: Keys.mailjetEmailEnabled.rawValue)
@@ -525,6 +533,11 @@ class PreferencesManager: ObservableObject {
             for stat in MenuBarStatID.allCases where !order.contains(stat) { order.append(stat) }
             menuBarStatOrder = order
         }
+        if let data = UserDefaults.standard.data(forKey: Keys.statThresholds.rawValue),
+           let saved = try? JSONDecoder().decode(StatThresholds.self, from: data) {
+            thresholds = saved
+        }
+        StatColorScale.thresholds = thresholds
         
         // Mailjet email notification settings
         mailjetEmailEnabled = UserDefaults.standard.bool(forKey: Keys.mailjetEmailEnabled.rawValue)
@@ -599,7 +612,8 @@ class PreferencesManager: ObservableObject {
         // Group 5: Temperature and UI preferences
         let uiPublishers = Publishers.MergeMany([
             $temperatureUnit.map { _ in () }.eraseToAnyPublisher(),
-            $menuBarStatOrder.map { _ in () }.eraseToAnyPublisher()
+            $menuBarStatOrder.map { _ in () }.eraseToAnyPublisher(),
+            $thresholds.map { _ in () }.eraseToAnyPublisher()
         ])
         
         // Group 6: Email notification settings
