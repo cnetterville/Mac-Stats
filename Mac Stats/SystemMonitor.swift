@@ -1191,7 +1191,10 @@ class SystemMonitor {
                     || abs(self.swapUsage.total - memDisk.swap.total) > 0.005 {
                     self.swapUsage = memDisk.swap
                 }
-                if abs(self.diskUsage.free - memDisk.disk.free) > 100_000_000 { self.diskUsage = memDisk.disk }
+                // Values are in GB; republish on a 0.1 GB change.
+                if abs(self.diskUsage.free - memDisk.disk.free) > 0.1
+                    || abs(self.diskUsage.purgeable - memDisk.disk.purgeable) > 0.1
+                    || self.diskUsage.total != memDisk.disk.total { self.diskUsage = memDisk.disk }
                 if !coreUsages.isEmpty { self.cpuCoreUsages = coreUsages }
                 if abs(self.cpuLoadAverages.one - loadAverages.one) > 0.01 { self.cpuLoadAverages = loadAverages }
                 if self.localIPAddress != localIP { self.localIPAddress = localIP }
@@ -1514,10 +1517,14 @@ class SystemMonitor {
                let available = values.volumeAvailableCapacity,
                let availableForImportant = values.volumeAvailableCapacityForImportantUsage {
                 
-                // Convert to GB using constant
-                let freeGB = Double(available) / Constants.gbDivisor
+                // "Free" is what Finder calls available: space that is empty now plus
+                // space macOS will clear on demand (purgeable: local snapshots, caches).
+                // volumeAvailableCapacity alone leaves the purgeable part out and makes
+                // the disk look much fuller than Finder reports.
+                let usable = max(Int64(available), availableForImportant)
+                let freeGB = Double(usable) / Constants.gbDivisor
                 let totalGB = Double(total) / Constants.gbDivisor
-                let purgeableGB = Double(Int64(available) - Int64(availableForImportant)) / Constants.gbDivisor
+                let purgeableGB = Double(usable - Int64(available)) / Constants.gbDivisor
                 
                 return (free: freeGB, total: totalGB, purgeable: purgeableGB)
             }
