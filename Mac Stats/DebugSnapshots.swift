@@ -54,6 +54,8 @@ enum DebugSnapshots {
                         UserDefaults.standard.set(tab.rawValue, forKey: "lastMenuTab")
                         // Only the Overview is needed in both navigation styles.
                         if style == .topTabs && tab != .overview { continue }
+                        // The sidebar style has no Overview: its rail shows the readings.
+                        if style == .sidebar && tab == .overview { continue }
                         // The Network tab opens its Wi-Fi list, and a scan takes several seconds.
                         await render(environment(MenuBarDropdownView()), size: nil, scheme: scheme,
                                      settle: tab == .network ? 9 : 2.5,

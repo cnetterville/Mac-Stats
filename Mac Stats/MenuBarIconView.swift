@@ -44,8 +44,16 @@ struct MenuBarIconView: View {
     }
 
     private let compactFont = Font.system(size: 10, weight: .regular, design: .monospaced)
-    private let dataFont = Font.system(size: 12, weight: .regular, design: .monospaced)
-    private let networkFont = Font.system(size: 11, weight: .regular, design: .monospaced)
+    /// Values: the system face with fixed-width digits (set on the whole item), heavier than the label.
+    private let dataFont = Font.system(size: 12, weight: .semibold)
+    private let networkFont = Font.system(size: 11, weight: .medium)
+    /// The small caption above a value: bold, spaced capitals in a quieter shade.
+    private let labelFont = Font.system(size: 9, weight: .bold)
+
+    /// Width of the label-over-value column. Fixed, so a value changing from 9%
+    /// to 10% doesn't move the chart beside it or the items to its left.
+    static let percentColumnWidth: CGFloat = 32
+    static let readingColumnWidth: CGFloat = 36
 
     /// Width of the single gauge shown in `.compact` display mode.
     static let compactWidth: CGFloat = 22
@@ -68,18 +76,20 @@ struct MenuBarIconView: View {
 
     /// Width of a stat's slot in the menu bar.
     static func slotWidth(_ stat: MenuBarStatID, preferences: PreferencesManager) -> CGFloat {
-        // 3pt gap between the value and its chart
-        let chart = chartWidth(preferences: preferences) + 3
+        // 4pt gap between the value and its chart
+        let chart = chartWidth(preferences: preferences) + 4
+        let percent = percentColumnWidth
+        let reading = readingColumnWidth
         switch stat {
-        case .cpu:      return 35 + (preferences.showMenuBarCPUChart ? chart : 0)
-        case .memory:   return 35 + (preferences.showMenuBarMemChart ? chart : 0)
-        case .disk:     return 35 + (preferences.showMenuBarDiskChart ? chart : 0)
+        case .cpu:      return percent + (preferences.showMenuBarCPUChart ? chart : 0)
+        case .memory:   return percent + (preferences.showMenuBarMemChart ? chart : 0)
+        case .disk:     return percent + (preferences.showMenuBarDiskChart ? chart : 0)
         case .network:  return 11 + networkValueWidth + (preferences.showMenuBarNetworkChart ? chart : 0)
-        case .uptime:   return 42
-        case .power:    return 42 + (preferences.showMenuBarPowerChart ? chart : 0)
-        case .cpuTemp:  return 42 + (preferences.showMenuBarTempChart ? chart : 0)
-        case .fanSpeed: return 42 + (preferences.showMenuBarFanChart ? chart : 0)
-        case .battery:  return 42
+        case .uptime:   return 40
+        case .power:    return reading + (preferences.showMenuBarPowerChart ? chart : 0)
+        case .cpuTemp:  return reading + (preferences.showMenuBarTempChart ? chart : 0)
+        case .fanSpeed: return reading + (preferences.showMenuBarFanChart ? chart : 0)
+        case .battery:  return reading
         }
     }
 
@@ -275,27 +285,24 @@ struct MenuBarIconView: View {
 
     // MARK: Labels and charts
 
-    /// The small caption above a value, as text ("CPU") or an SF Symbol.
-    @ViewBuilder
+    /// The small caption above a value, as text ("CPU") or an SF Symbol, in a
+    /// quieter shade than the value so the number is what the eye lands on.
     private func statLabel(_ text: String, symbol: String) -> some View {
-        switch preferences.menuBarLabelStyle {
-        case .text:
-            Text(text)
-                .font(compactFont)
-        case .symbols:
-            // Fixed to the text label's line height so values sit at the same baseline in both styles.
-            Image(systemName: symbol)
-                .font(.system(size: 9, weight: .semibold))
-                .frame(height: 12)
+        Group {
+            switch preferences.menuBarLabelStyle {
+            case .text:
+                Text(text)
+                    .font(labelFont)
+                    .tracking(0.6)
+                    .frame(height: 11)
+            case .symbols:
+                // Fixed to the text label's line height so values sit at the same baseline in both styles.
+                Image(systemName: symbol)
+                    .font(.system(size: 9, weight: .semibold))
+                    .frame(height: 11)
+            }
         }
-    }
-
-    // A faint track behind each menu-bar chart so it reads as a contained widget
-    // and keeps some contrast over busy wallpapers.
-    @ViewBuilder
-    private func sparklineBackdrop() -> some View {
-        RoundedRectangle(cornerRadius: 3, style: .continuous)
-            .fill(neutral.opacity(0.12))
+        .foregroundStyle(neutral.opacity(isLightBar ? 0.6 : 0.65))
     }
 
     private func formatCompactUptime(_ uptime: TimeInterval) -> String {
@@ -316,14 +323,14 @@ struct MenuBarIconView: View {
 
     @ViewBuilder
     private func uptimeStatView() -> some View {
-        VStack(alignment: .center, spacing: compactSpacing) {
+        VStack(alignment: .leading, spacing: compactSpacing) {
             statLabel("UP", symbol: "clock")
             Text(formatCompactUptime(systemMonitor.systemInfo.uptime))
                 .font(dataFont)
                 .minimumScaleFactor(0.75)
                 .lineLimit(1)
         }
-        .frame(width: Self.slotWidth(.uptime, preferences: preferences))
+        .frame(width: Self.slotWidth(.uptime, preferences: preferences), alignment: .leading)
         .monospacedDigit()
     }
 
@@ -356,9 +363,15 @@ struct MenuBarIconView: View {
                 }
             }
             .padding(.horizontal, 2)
-            .padding(.vertical, 2)
+            .padding(.top, 2)
+            .padding(.bottom, 1)
             .frame(width: Self.trendChartSize.width, height: Self.trendChartSize.height)
-            .background(sparklineBackdrop())
+            // No box: the chart stands on a hairline baseline, like a printed sparkline.
+            .overlay(alignment: .bottom) {
+                Rectangle()
+                    .fill(neutral.opacity(0.25))
+                    .frame(height: 1)
+            }
         case .ring:
             ZStack {
                 Circle()
@@ -375,13 +388,14 @@ struct MenuBarIconView: View {
 
     @ViewBuilder
     private func cpuStatView() -> some View {
-        HStack(spacing: 3) {
-            VStack(alignment: .center, spacing: compactSpacing) {
+        HStack(spacing: 4) {
+            VStack(alignment: .leading, spacing: compactSpacing) {
                 statLabel("CPU", symbol: "cpu")
                 Text(Self.percentText(systemMonitor.cpuUsage))
                     .font(dataFont)
                     .foregroundStyle(valueColor(cpuUsageColor()))
             }
+            .frame(width: Self.percentColumnWidth, alignment: .leading)
             if preferences.showMenuBarCPUChart {
                 menuBarChart(data: systemMonitor.cpuHistory, color: cpuUsageColor(),
                              minSpan: 15, fraction: systemMonitor.cpuUsage / 100)
@@ -391,10 +405,9 @@ struct MenuBarIconView: View {
         .monospacedDigit()
     }
 
-    /// A percentage padded to two digits, so in the monospaced font the text is
-    /// the same width from 0% to 99% and the digits don't shift as it changes.
+    /// A whole percentage. Its column has a fixed width, so it needs no padding.
     static func percentText(_ percent: Double) -> String {
-        String(format: "%2.0f%%", percent)
+        String(format: "%.0f%%", percent)
     }
 
     private func cpuUsageColor() -> Color {
@@ -405,13 +418,14 @@ struct MenuBarIconView: View {
     private func memoryStatView() -> some View {
         let memPct = memoryPercent
         let color = color(for: memoryStatus)
-        HStack(spacing: 3) {
-            VStack(alignment: .center, spacing: compactSpacing) {
+        HStack(spacing: 4) {
+            VStack(alignment: .leading, spacing: compactSpacing) {
                 statLabel("MEM", symbol: "memorychip")
                 Text(Self.percentText(memPct))
                     .font(dataFont)
                     .foregroundStyle(valueColor(color))
             }
+            .frame(width: Self.percentColumnWidth, alignment: .leading)
             if preferences.showMenuBarMemChart {
                 menuBarChart(data: systemMonitor.memoryHistory, color: color,
                              minSpan: 10, fraction: memPct / 100)
@@ -425,13 +439,14 @@ struct MenuBarIconView: View {
     private func diskStatView() -> some View {
         let used = diskPercent
         let color = color(for: status(of: .disk) ?? .normal)
-        HStack(spacing: 3) {
-            VStack(alignment: .center, spacing: compactSpacing) {
+        HStack(spacing: 4) {
+            VStack(alignment: .leading, spacing: compactSpacing) {
                 statLabel("DSK", symbol: "internaldrive")
                 Text(Self.percentText(used))
                     .font(dataFont)
                     .foregroundStyle(valueColor(color))
             }
+            .frame(width: Self.percentColumnWidth, alignment: .leading)
             if preferences.showMenuBarDiskChart {
                 // Line and bars plot read + write activity (MB/s); the ring shows space used.
                 let activity = zip(systemMonitor.diskReadHistory, systemMonitor.diskWriteHistory).map { $0 + $1 }
@@ -449,7 +464,7 @@ struct MenuBarIconView: View {
         let uploadFormatted = NetworkFormatter.formatNetworkValue(systemMonitor.networkUsage.upload, unitType: unitType, autoScale: preferences.autoScaleNetwork)
         let downloadFormatted = NetworkFormatter.formatNetworkValue(systemMonitor.networkUsage.download, unitType: unitType, autoScale: preferences.autoScaleNetwork)
 
-        HStack(spacing: 3) {
+        HStack(spacing: 4) {
             VStack(alignment: .leading, spacing: 1) {
                 networkRateRow(symbol: "arrow.up", color: .red, text: "\(uploadFormatted.value)\(uploadFormatted.unit)")
                 networkRateRow(symbol: "arrow.down", color: .blue, text: "\(downloadFormatted.value)\(downloadFormatted.unit)")
@@ -485,14 +500,14 @@ struct MenuBarIconView: View {
     @ViewBuilder
     private func powerStatView() -> some View {
         let watts = currentWatts
-        HStack(spacing: 3) {
-            VStack(alignment: .center, spacing: compactSpacing) {
+        HStack(spacing: 4) {
+            VStack(alignment: .leading, spacing: compactSpacing) {
                 statLabel("PWR", symbol: "bolt.fill")
-                // Padded like the percentages: two and three digit readings line up.
-                Text(String(format: "%3.0fW", watts))
+                Text(String(format: "%.0fW", watts))
                     .font(dataFont)
                     .foregroundStyle(valueColor(powerColor(for: watts)))
             }
+            .frame(width: Self.readingColumnWidth, alignment: .leading)
             if preferences.showMenuBarPowerChart {
                 // Ring is full at this Mac's "near limit" power threshold.
                 menuBarChart(data: systemMonitor.powerHistory, color: powerColor(for: watts),
@@ -513,14 +528,14 @@ struct MenuBarIconView: View {
         let tempHistory: [Double] = preferences.temperatureUnit == .fahrenheit
             ? systemMonitor.cpuTemperatureHistory.map { TemperatureMonitor.celsiusToFahrenheit($0) }
             : systemMonitor.cpuTemperatureHistory
-        HStack(spacing: 3) {
-            VStack(alignment: .center, spacing: compactSpacing) {
+        HStack(spacing: 4) {
+            VStack(alignment: .leading, spacing: compactSpacing) {
                 statLabel("TMP", symbol: "thermometer.medium")
-                // Padded so crossing 99° to 100°F doesn't shift the digits.
-                Text(String(format: preferences.temperatureUnit == .fahrenheit ? "%3.0f%@" : "%2.0f%@", value, unit))
+                Text(String(format: "%.0f%@", value, unit))
                     .font(dataFont)
                     .foregroundStyle(valueColor(tempColor(for: temp)))
             }
+            .frame(width: Self.readingColumnWidth, alignment: .leading)
             if preferences.showMenuBarTempChart {
                 // Ring is full at this Mac's critical temperature.
                 menuBarChart(data: tempHistory, color: tempColor(for: temp),
@@ -535,12 +550,13 @@ struct MenuBarIconView: View {
     private func fanStatView() -> some View {
         let fan = systemMonitor.fanInfo
         let maxRPM = fan.maxRPM > 0 ? fan.maxRPM : max(systemMonitor.fanHistory.max() ?? 0, 1)
-        HStack(spacing: 3) {
-            VStack(alignment: .center, spacing: compactSpacing) {
+        HStack(spacing: 4) {
+            VStack(alignment: .leading, spacing: compactSpacing) {
                 statLabel("FAN", symbol: "fanblades.fill")
                 Text(fan.isEstimate ? "---" : formatRPM(fan.rpm))
                     .font(dataFont)
             }
+            .frame(width: Self.readingColumnWidth, alignment: .leading)
             if preferences.showMenuBarFanChart {
                 menuBarChart(data: systemMonitor.fanHistory, color: isLightBar ? .teal : .cyan,
                              minSpan: 500, fraction: fan.rpm / maxRPM)
@@ -561,7 +577,7 @@ struct MenuBarIconView: View {
     private func batteryStatView() -> some View {
         let battery = systemMonitor.batteryInfo
         let showsBattery = battery.present && !battery.isPluggedIn
-        VStack(alignment: .center, spacing: compactSpacing) {
+        VStack(alignment: .leading, spacing: compactSpacing) {
             if showsBattery {
                 statLabel("BAT", symbol: batterySymbol(battery.chargeLevel))
                 Text(Self.percentText(battery.chargeLevel))
@@ -577,7 +593,7 @@ struct MenuBarIconView: View {
                     .foregroundStyle(valueColor(powerColor(for: watts)))
             }
         }
-        .frame(width: Self.slotWidth(.battery, preferences: preferences))
+        .frame(width: Self.slotWidth(.battery, preferences: preferences), alignment: .leading)
         .monospacedDigit()
     }
 

@@ -94,7 +94,8 @@ struct MenuBarDropdownView: View {
     private static let minScrollHeight: CGFloat = 160
     /// Width of the section content; the sidebar style adds the rail beside it.
     private static let contentWidth: CGFloat = 350
-    private static let railWidth: CGFloat = 64
+    /// The live sidebar: wide enough for a section name and its reading on one line.
+    private static let railWidth: CGFloat = 168
 
     enum MonitorTab: String, CaseIterable {
         case overview = "Overview"
@@ -120,6 +121,20 @@ struct MenuBarDropdownView: View {
 
     private var visibleTabs: [MonitorTab] {
         MonitorTab.allCases.filter { $0 != .battery || systemMonitor.batteryInfo.present }
+    }
+
+    /// The sidebar shows every reading itself, so it has no Overview section.
+    private var railTabs: [MonitorTab] {
+        visibleTabs.filter { $0 != .overview }
+    }
+
+    /// The section on screen. In the sidebar style a saved Overview (from the top
+    /// tabs style) or a Battery tab on a Mac without one falls back to CPU.
+    private var shownTab: MonitorTab {
+        if preferences.dropdownNavigationStyle == .sidebar && !railTabs.contains(selectedTab) {
+            return .cpu
+        }
+        return selectedTab
     }
 
     // MARK: - Body
@@ -175,7 +190,7 @@ struct MenuBarDropdownView: View {
     private var tabContent: some View {
         ScrollView(.vertical, showsIndicators: true) {
             Group {
-                switch selectedTab {
+                switch shownTab {
                 case .overview:
                     OverviewSectionView(systemDetails: systemDetails) { tab in
                         guard visibleTabs.contains(tab) else { return }
@@ -204,7 +219,7 @@ struct MenuBarDropdownView: View {
                         .environment(systemMonitor)
                 }
             }
-            .animation(.easeInOut(duration: 0.18), value: selectedTab)
+            .animation(.easeInOut(duration: 0.18), value: shownTab)
             .onGeometryChange(for: CGFloat.self) { proxy in
                 proxy.size.height.rounded(.up)
             } action: { height in
@@ -217,23 +232,55 @@ struct MenuBarDropdownView: View {
         .frame(height: scrollHeight)
     }
 
-    // MARK: - Sidebar rail
+    // MARK: - Live sidebar
 
-    /// Section buttons (icon over a short name) at the top, window and quit actions
-    /// at the bottom. Only the selected button gets glass, morphing between buttons.
+    /// The sidebar doubles as the overview: each section carries its current
+    /// reading, so every number is one glance away while another section is open.
+    /// History, Settings and Quit sit at the bottom.
     private var sidebarRail: some View {
-        VStack(spacing: Theme.Spacing.xs) {
-            GlassEffectContainer(spacing: Theme.Spacing.xs) {
-                VStack(spacing: Theme.Spacing.xs) {
-                    ForEach(visibleTabs, id: \.self) { tab in
-                        railButton(for: tab)
+        VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(systemMonitor.systemInfo.modelName.isEmpty || systemMonitor.systemInfo.modelName == "Unknown"
+                     ? "Mac" : systemMonitor.systemInfo.modelName)
+                    .font(.system(size: Theme.FontSize.headline, weight: .bold))
+                    .lineLimit(1)
+                Text("Up \(formatUptime(systemMonitor.systemInfo.uptime))")
+                    .font(.system(size: Theme.FontSize.caption))
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+            }
+            .padding(.horizontal, Theme.Spacing.sm + 2)
+            .padding(.bottom, Theme.Spacing.sm)
+
+            GlassEffectContainer(spacing: 2) {
+                VStack(spacing: 2) {
+                    ForEach(railTabs, id: \.self) { tab in
+                        liveRailButton(for: tab)
                     }
                 }
             }
 
             Spacer(minLength: Theme.Spacing.md)
 
-            VStack(spacing: 2) {
+            if systemMonitor.timeMachineInfo.isConfigured {
+                HStack(spacing: 4) {
+                    Image(systemName: systemMonitor.timeMachineInfo.isBackingUp
+                          ? "arrow.clockwise.circle.fill" : "clock.arrow.circlepath")
+                        .foregroundStyle(systemMonitor.timeMachineInfo.isBackingUp ? Color.blue : Color.secondary)
+                    Text(systemMonitor.timeMachineInfo.isBackingUp
+                         ? "Backing up"
+                         : "Backup \(tmShortString(systemMonitor.timeMachineInfo.lastBackupDate))")
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                }
+                .font(.system(size: Theme.FontSize.caption, weight: .medium))
+                .padding(.horizontal, Theme.Spacing.sm + 2)
+                .padding(.bottom, Theme.Spacing.sm)
+                .help("Time Machine")
+            }
+
+            HStack(spacing: 2) {
                 FooterIconButton(systemName: "chart.xyaxis.line", help: "Open History") {
                     openWindow(id: "history")
                     dismissMenu()
@@ -247,46 +294,147 @@ struct MenuBarDropdownView: View {
                 }
             }
             .padding(2)
-            .glassEffect(.regular, in: Capsule())
+            .modifier(ControlCapsuleGlass())
+            .frame(maxWidth: .infinity)
         }
         .padding(.vertical, Theme.Spacing.md)
+        .padding(.horizontal, Theme.Spacing.sm)
         .frame(width: Self.railWidth)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .background(Color.primary.opacity(0.035))
     }
 
-    private func railButton(for tab: MonitorTab) -> some View {
-        let isSelected = selectedTab == tab
+    /// One section in the live sidebar: its name and reading on one line, then a
+    /// level bar (CPU, memory, disk, battery) or a second reading (network, power).
+    private func liveRailButton(for tab: MonitorTab) -> some View {
+        let isSelected = shownTab == tab
+        let reading = railReading(for: tab)
         return Button {
             withAnimation(.spring(response: 0.3, dampingFraction: 0.82)) {
                 selectedTab = tab
             }
         } label: {
-            VStack(spacing: 3) {
-                ZStack(alignment: .topTrailing) {
-                    Image(systemName: tab.icon)
-                        .font(.system(size: Theme.FontSize.headline + 2, weight: .medium))
-                        .frame(height: 18)
-                    // Same alert as the top tabs: another tab's metric is in its red range.
-                    if hasAlert(tab) && !isSelected {
-                        Circle()
-                            .fill(Color.red)
-                            .frame(width: 6, height: 6)
-                            .offset(x: 5, y: -2)
+            VStack(alignment: .leading, spacing: reading.details.count > 1 ? 2 : 5) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(tab.rawValue)
+                        .font(.system(size: Theme.FontSize.body, weight: .semibold))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                    Spacer(minLength: 4)
+                    Text(reading.value)
+                        .font(.system(size: Theme.FontSize.body, weight: .semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(railColor(reading.status) ?? Color.primary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                }
+                if let fraction = reading.fraction {
+                    Capsule()
+                        .fill(Color.primary.opacity(0.12))
+                        .frame(height: 3)
+                        .overlay(alignment: .leading) {
+                            GeometryReader { proxy in
+                                Capsule()
+                                    .fill(railColor(reading.status) ?? Color.accentColor)
+                                    .frame(width: proxy.size.width * min(max(fraction, 0), 1))
+                            }
+                        }
+                        .accessibilityHidden(true)
+                } else {
+                    ForEach(Array(reading.details.enumerated()), id: \.offset) { index, line in
+                        // With no reading beside the name, the first line is the main reading.
+                        let isMain = index == 0 && reading.value.isEmpty
+                        Text(line)
+                            .font(.system(size: isMain ? Theme.FontSize.body : Theme.FontSize.caption,
+                                          weight: isMain ? .semibold : .regular))
+                            .foregroundStyle(isMain ? Color.primary : Color.secondary)
+                            .monospacedDigit()
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
                     }
                 }
-                Text(tab.rawValue)
-                    .font(.system(size: Theme.FontSize.caption, weight: .semibold))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.85)
             }
-            .foregroundStyle(isSelected ? Color.primary : Color.secondary)
-            .frame(width: Self.railWidth - Theme.Spacing.sm, height: 44)
+            .padding(.horizontal, Theme.Spacing.sm + 2)
+            .padding(.vertical, Theme.Spacing.sm)
+            .frame(maxWidth: .infinity, minHeight: 46, alignment: .leading)
             .modifier(SelectedTabGlass(isSelected: isSelected, namespace: tabHighlightNS))
             .contentShape(RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous))
         }
         .buttonStyle(.plain)
         .help(tab.rawValue)
         .accessibilityLabel(tab.rawValue)
+        .accessibilityValue(([reading.value] + reading.details).filter { !$0.isEmpty }.joined(separator: ", "))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    /// What a sidebar section shows: its main reading beside the name, then a
+    /// level bar or lines of smaller readings.
+    private struct RailReading {
+        var value: String
+        var fraction: Double? = nil
+        var details: [String] = []
+        var status: StatStatus = .normal
+    }
+
+    /// Orange and red for readings past their warning and critical levels; nil
+    /// leaves ordinary readings in the default colours.
+    private func railColor(_ status: StatStatus) -> Color? {
+        switch status {
+        case .normal:   return nil
+        case .warning:  return .orange
+        case .critical: return .red
+        }
+    }
+
+    private func railReading(for tab: MonitorTab) -> RailReading {
+        let thresholds = preferences.thresholds
+        switch tab {
+        case .cpu:
+            let usage = systemMonitor.cpuUsage
+            return RailReading(value: String(format: "%.0f%%", usage), fraction: usage / 100,
+                               status: StatColorScale.status(usage, thresholds.cpu))
+        case .memory:
+            let memory = systemMonitor.memoryUsage
+            let percent = memory.total > 0 ? memory.used / memory.total * 100 : 0
+            return RailReading(value: String(format: "%.0f%%", percent), fraction: percent / 100,
+                               status: StatColorScale.status(percent, thresholds.memory))
+        case .disk:
+            let disk = systemMonitor.diskUsage
+            let percent = disk.total > 0 ? (disk.total - disk.free) / disk.total * 100 : 0
+            return RailReading(value: String(format: "%.0f%%", percent), fraction: percent / 100,
+                               status: StatColorScale.status(percent, thresholds.disk))
+        case .network:
+            let unit: NetworkFormatter.UnitType = preferences.networkUnit == .bits ? .bits : .bytes
+            let down = NetworkFormatter.formatNetworkValue(systemMonitor.networkUsage.download, unitType: unit,
+                                                           autoScale: preferences.autoScaleNetwork)
+            let up = NetworkFormatter.formatNetworkValue(systemMonitor.networkUsage.upload, unitType: unit,
+                                                         autoScale: preferences.autoScaleNetwork)
+            // Too long for the name's line in bits per second, so both rates go below it.
+            return RailReading(value: "", details: ["↓ \(down.value) \(down.unit)", "↑ \(up.value) \(up.unit)"])
+        case .power:
+            let watts = systemMonitor.dcInPower > 0
+                ? systemMonitor.dcInPower : systemMonitor.powerConsumptionInfo.totalSystemPower
+            var parts: [String] = []
+            if systemMonitor.cpuTemperature > 0 {
+                let temp = systemMonitor.cpuTemperature
+                parts.append(preferences.temperatureUnit == .fahrenheit
+                             ? String(format: "%.0f°F", TemperatureMonitor.celsiusToFahrenheit(temp))
+                             : String(format: "%.0f°C", temp))
+            }
+            let fan = systemMonitor.fanInfo
+            if !fan.isEstimate && fan.rpm > 0 {
+                parts.append(String(format: "fans %.0f rpm", fan.rpm))
+            }
+            return RailReading(value: String(format: "%.0f W", watts),
+                               details: parts.isEmpty ? [] : [parts.joined(separator: " · ")])
+        case .battery:
+            let battery = systemMonitor.batteryInfo
+            let level = battery.chargeLevel
+            let status: StatStatus = battery.isPluggedIn ? .normal : level < 20 ? .critical : level < 40 ? .warning : .normal
+            return RailReading(value: String(format: "%.0f%%", level), fraction: level / 100, status: status)
+        case .overview:
+            return RailReading(value: "")
+        }
     }
 
     // MARK: - Tab bar
@@ -375,7 +523,7 @@ struct MenuBarDropdownView: View {
             .padding(2)
             // The actions are controls, so they float on one glass capsule, like a toolbar group.
             // Cards stay flat material (see Theme.swift); this sits on the flat window background.
-            .glassEffect(.regular, in: Capsule())
+            .modifier(ControlCapsuleGlass())
         }
         .padding(.horizontal, Theme.Spacing.md)
         .padding(.vertical, Theme.Spacing.sm)
@@ -478,7 +626,11 @@ private struct SelectedTabGlass: ViewModifier {
     let namespace: Namespace.ID
 
     func body(content: Content) -> some View {
-        if isSelected {
+        if isSelected && snapshotsDrawFlat {
+            content.background(
+                RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
+                    .fill(Color.accentColor.opacity(0.22)))
+        } else if isSelected {
             content
                 .glassEffect(.regular.tint(Color.accentColor.opacity(0.3)).interactive(),
                              in: RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous))
@@ -487,6 +639,27 @@ private struct SelectedTabGlass: ViewModifier {
             content
         }
     }
+}
+
+/// The capsule of window and quit buttons: glass, like a toolbar group.
+private struct ControlCapsuleGlass: ViewModifier {
+    func body(content: Content) -> some View {
+        if snapshotsDrawFlat {
+            content.background(Capsule().fill(Color.primary.opacity(0.08)))
+        } else {
+            content.glassEffect(.regular, in: Capsule())
+        }
+    }
+}
+
+/// Glass draws as an opaque white sheet off screen, hiding what it sits on, so
+/// debug snapshot runs (`--snapshots`) draw flat fills in its place.
+@MainActor private var snapshotsDrawFlat: Bool {
+    #if DEBUG
+    return DebugSnapshots.isActive
+    #else
+    return false
+    #endif
 }
 
 /// Small icon button for the dropdown footer with a hover highlight.
@@ -529,77 +702,59 @@ struct CPUSectionView: View {
         VStack(alignment: .leading, spacing: 0) {
             // Main CPU Usage Card
             VStack(spacing: 0) {
-                // CPU Usage Display
-                HStack(alignment: .top, spacing: 16) {
-                    // Large percentage with circular progress
-                    ZStack {
-                        // Background circle
-                        Circle()
-                            .stroke(Color.gray.opacity(0.2), lineWidth: 8)
-                            .frame(width: 90, height: 90)
-                        
-                        // Progress circle
-                        Circle()
-                            .trim(from: 0, to: systemMonitor.cpuUsage / 100)
-                            .stroke(
-                                cpuColor(systemMonitor.cpuUsage),
-                                style: StrokeStyle(lineWidth: 8, lineCap: .round)
-                            )
-                            .frame(width: 90, height: 90)
-                            .rotationEffect(.degrees(-90))
-                            .animation(.easeInOut(duration: 0.5), value: systemMonitor.cpuUsage)
-                        
-                        // Percentage text
-                        VStack(spacing: 2) {
-                            Text(String(format: "%.0f", systemMonitor.cpuUsage))
-                                .font(.system(size: 28, weight: .bold, design: .rounded))
-                                .foregroundStyle(cpuColor(systemMonitor.cpuUsage))
-                            Text("%")
-                                .font(.system(size: Theme.FontSize.body, weight: .medium))
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    
-                    // Temperature and details
-                    VStack(alignment: .leading, spacing: 12) {
-                        // Temperature badge
-                        HStack(spacing: 6) {
-                            Image(systemName: "thermometer.medium")
+                // Big reading on the left, load and thermal state on the right.
+                HStack(alignment: .bottom, spacing: Theme.Spacing.md) {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(String(format: "%.0f%%", systemMonitor.cpuUsage))
+                            .font(.system(size: 34, weight: .bold))
+                            .monospacedDigit()
+                            .foregroundStyle(cpuColor(systemMonitor.cpuUsage))
+                            .contentTransition(.numericText(value: systemMonitor.cpuUsage))
+                            .animation(.easeInOut(duration: 0.3), value: systemMonitor.cpuUsage)
+                        if !systemMonitor.cpuCoreUsages.isEmpty {
+                            Text("\(systemMonitor.cpuCoreUsages.count) cores")
                                 .font(.system(size: Theme.FontSize.body))
-                                .foregroundStyle(temperatureColor(systemMonitor.cpuTemperature))
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Temperature")
-                                    .font(.system(size: Theme.FontSize.caption, weight: .medium))
-                                    .foregroundStyle(.secondary)
-                                
-                                Text(formatTemp(systemMonitor.cpuTemperature))
-                                    .font(.system(size: Theme.FontSize.headline, weight: .semibold, design: .rounded))
-                                    .foregroundStyle(temperatureColor(systemMonitor.cpuTemperature))
-                                    .minimumScaleFactor(0.8)
-                                    .lineLimit(1)
-                            }
-                        }
-                        .padding(Theme.Spacing.sm)
-                        .background(
-                            RoundedRectangle(cornerRadius: Theme.Radius.control)
-                                .fill(Color(NSColor.controlBackgroundColor).opacity(0.5))
-                        )
-                        
-                        // Usage status
-                        HStack(spacing: 4) {
-                            Circle()
-                                .fill(cpuColor(systemMonitor.cpuUsage))
-                                .frame(width: 6, height: 6)
-                            Text(cpuStatus(systemMonitor.cpuUsage))
-                                .font(.system(size: Theme.FontSize.label, weight: .medium))
                                 .foregroundStyle(.secondary)
                         }
                     }
-                    
-                    Spacer()
+
+                    Spacer(minLength: 0)
+
+                    VStack(alignment: .trailing, spacing: 4) {
+                        if systemMonitor.cpuLoadAverages.one > 0 {
+                            HStack(spacing: 4) {
+                                Text("Load")
+                                    .foregroundStyle(.secondary)
+                                Text(String(format: "%.2f · %.2f · %.2f",
+                                            systemMonitor.cpuLoadAverages.one,
+                                            systemMonitor.cpuLoadAverages.five,
+                                            systemMonitor.cpuLoadAverages.fifteen))
+                                    .monospacedDigit()
+                                    .foregroundStyle(.primary)
+                            }
+                            .help("Load average over 1, 5 and 15 minutes")
+                        }
+                        HStack(spacing: 4) {
+                            Image(systemName: "thermometer.medium")
+                                .foregroundStyle(temperatureColor(systemMonitor.cpuTemperature))
+                            Text(formatTemp(systemMonitor.cpuTemperature))
+                                .monospacedDigit()
+                                .foregroundStyle(temperatureColor(systemMonitor.cpuTemperature))
+                            Text("·")
+                                .foregroundStyle(.secondary)
+                            Circle()
+                                .fill(thermalPressureColor(systemMonitor.fanInfo.thermalPressure))
+                                .frame(width: 6, height: 6)
+                            Text(systemMonitor.fanInfo.thermalPressure)
+                                .foregroundStyle(.primary)
+                        }
+                        .help("CPU temperature and thermal pressure")
+                    }
+                    .font(.system(size: Theme.FontSize.caption, weight: .medium))
+                    .lineLimit(1)
                 }
                 .padding(Theme.Spacing.lg)
-                
+
                 // Usage History Chart
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
@@ -667,32 +822,6 @@ struct CPUSectionView: View {
                     .padding(.bottom, Theme.Spacing.lg)
                 }
 
-                // Load averages
-                if systemMonitor.cpuLoadAverages.one > 0 {
-                    Divider().opacity(0.3).padding(.horizontal, Theme.Spacing.lg)
-                    HStack(spacing: 0) {
-                        Text("Load Avg")
-                            .font(.system(size: Theme.FontSize.caption, weight: .medium))
-                            .foregroundStyle(.secondary)
-                        Spacer()
-                        ForEach([(systemMonitor.cpuLoadAverages.one, "1m"),
-                                 (systemMonitor.cpuLoadAverages.five, "5m"),
-                                 (systemMonitor.cpuLoadAverages.fifteen, "15m")], id: \.1) { value, label in
-                            VStack(spacing: 2) {
-                                Text(String(format: "%.2f", value))
-                                    .font(.system(size: Theme.FontSize.label, weight: .semibold, design: .monospaced))
-                                    .foregroundStyle(value > 4 ? Color.red : value > 2 ? Color.orange : Color.primary)
-                                Text(label)
-                                    .font(.system(size: Theme.FontSize.caption))
-                                    .foregroundStyle(.secondary)
-                            }
-                            .frame(width: 44)
-                        }
-                    }
-                    .padding(.horizontal, Theme.Spacing.lg)
-                    .padding(.vertical, Theme.Spacing.md)
-                }
-
                 // Cluster frequency (Apple Silicon only)
                 if extras.frequencySupported, let freq = extras.clusterFrequency {
                     Divider().opacity(0.3).padding(.horizontal, Theme.Spacing.lg)
@@ -745,25 +874,6 @@ struct CPUSectionView: View {
                     .padding(.horizontal, Theme.Spacing.lg)
                     .padding(.vertical, Theme.Spacing.md)
                 }
-
-                // Thermal pressure
-                Divider().opacity(0.3).padding(.horizontal, Theme.Spacing.lg)
-                HStack(spacing: 0) {
-                    Text("Thermal Pressure")
-                        .font(.system(size: Theme.FontSize.caption, weight: .medium))
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    HStack(spacing: 4) {
-                        Circle()
-                            .fill(thermalPressureColor(systemMonitor.fanInfo.thermalPressure))
-                            .frame(width: 6, height: 6)
-                        Text(systemMonitor.fanInfo.thermalPressure)
-                            .font(.system(size: Theme.FontSize.label, weight: .semibold))
-                            .foregroundStyle(thermalPressureColor(systemMonitor.fanInfo.thermalPressure))
-                    }
-                }
-                .padding(.horizontal, Theme.Spacing.lg)
-                .padding(.vertical, Theme.Spacing.md)
             }
             .background(CardBackground())
             .padding(.horizontal, Theme.Spacing.lg)
