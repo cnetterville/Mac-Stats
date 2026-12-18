@@ -56,6 +56,8 @@ struct MenuBarIconView: View {
     static let readingColumnWidth: CGFloat = 36
     /// Room for a network name of about ten characters; longer names are cut short.
     static let wifiColumnWidth: CGFloat = 68
+    /// One remote Mac: room for a short name over its CPU use.
+    static let remoteMacColumnWidth: CGFloat = 64
 
     /// Width of the single gauge shown in `.compact` display mode.
     static let compactWidth: CGFloat = 22
@@ -93,6 +95,7 @@ struct MenuBarIconView: View {
         case .fanSpeed: return reading + (preferences.showMenuBarFanChart ? chart : 0)
         case .battery:  return reading
         case .wifi:     return wifiColumnWidth
+        case .remoteMac: return preferences.menuBarRemoteMacName.isEmpty ? readingColumnWidth : remoteMacColumnWidth
         }
     }
 
@@ -108,6 +111,7 @@ struct MenuBarIconView: View {
         case .fanSpeed: return preferences.showMenuBarFanSpeed
         case .battery:  return preferences.showMenuBarBattery
         case .wifi:     return preferences.showMenuBarWiFi
+        case .remoteMac: return preferences.showMenuBarRemoteMac
         }
     }
 
@@ -205,7 +209,7 @@ struct MenuBarIconView: View {
         case .power:
             let profile = systemMonitor.thermalProfile
             return currentWatts >= profile.powerOrange ? .critical : currentWatts >= profile.powerYellow ? .warning : .normal
-        case .network, .uptime, .battery, .wifi: return nil
+        case .network, .uptime, .battery, .wifi, .remoteMac: return nil
         }
     }
 
@@ -230,6 +234,7 @@ struct MenuBarIconView: View {
         case .fanSpeed: fanStatView()
         case .battery:  batteryStatView()
         case .wifi:     wifiStatView()
+        case .remoteMac: remoteMacStatView()
         }
     }
 
@@ -605,6 +610,40 @@ struct MenuBarIconView: View {
         guard link.isConnected else { return "None" }
         if let ssid = link.ssid, !ssid.isEmpty { return ssid }
         return "\(link.rssi) dBm"
+    }
+
+    /// One chosen remote Mac's CPU use under its name, or how many remote Macs
+    /// are answering ("2/2") when none is chosen.
+    @ViewBuilder
+    private func remoteMacStatView() -> some View {
+        let peers = PeerStatsService.shared.browser.peers
+        let name = preferences.menuBarRemoteMacName
+        let dim = neutral.opacity(0.65)
+        VStack(alignment: .leading, spacing: compactSpacing) {
+            if name.isEmpty {
+                let up = peers.filter(\.isResponding).count
+                statLabel("MACS", symbol: "desktopcomputer")
+                Text(peers.isEmpty ? "–" : "\(up)/\(peers.count)")
+                    .font(dataFont)
+                    .foregroundStyle(peers.isEmpty ? dim : valueColor(color(for: up < peers.count ? .warning : .normal)))
+            } else {
+                let peer = peers.first { $0.displayName == name }
+                statLabel(name.uppercased(), symbol: "desktopcomputer")
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                if let peer, peer.isResponding, let stats = peer.stats {
+                    Text(Self.percentText(stats.cpu))
+                        .font(dataFont)
+                        .foregroundStyle(valueColor(color(for: StatColorScale.status(stats.cpu, preferences.thresholds.cpu))))
+                } else {
+                    Text(peer == nil ? "–" : "Down")
+                        .font(dataFont)
+                        .foregroundStyle(peer == nil ? dim : valueColor(color(for: .warning)))
+                }
+            }
+        }
+        .frame(width: Self.slotWidth(.remoteMac, preferences: preferences), alignment: .leading)
+        .monospacedDigit()
     }
 
     private func formatRPM(_ rpm: Double) -> String {

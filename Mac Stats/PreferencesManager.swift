@@ -174,7 +174,7 @@ enum OverviewTileID: String, CaseIterable, Identifiable, Codable {
 }
 
 enum MenuBarStatID: String, CaseIterable, Identifiable, Codable {
-    case cpu, memory, disk, network, uptime, power, cpuTemp, fanSpeed, battery, wifi
+    case cpu, memory, disk, network, uptime, power, cpuTemp, fanSpeed, battery, wifi, remoteMac
     var id: String { rawValue }
     var label: String {
         switch self {
@@ -188,6 +188,7 @@ enum MenuBarStatID: String, CaseIterable, Identifiable, Codable {
         case .fanSpeed: return "Fan Speed"
         case .battery: return "Battery / Power"
         case .wifi: return "Wi-Fi"
+        case .remoteMac: return "Remote Macs"
         }
     }
     var icon: String {
@@ -202,6 +203,7 @@ enum MenuBarStatID: String, CaseIterable, Identifiable, Codable {
         case .fanSpeed: return "fan"
         case .battery: return "battery.75"
         case .wifi: return "wifi"
+        case .remoteMac: return "desktopcomputer"
         }
     }
 }
@@ -219,6 +221,9 @@ class PreferencesManager: ObservableObject {
         case showMenuBarFanSpeed = "showMenuBarFanSpeed"
         case showMenuBarBattery = "showMenuBarBattery"
         case showMenuBarWiFi = "showMenuBarWiFi"
+        case showMenuBarRemoteMac = "showMenuBarRemoteMac"
+        case menuBarRemoteMacName = "menuBarRemoteMacName"
+        case remoteMacAddresses = "remoteMacAddresses"
         case shareStatsOnNetwork = "shareStatsOnNetwork"
         case showMenuBarCPUChart = "showMenuBarCPUChart"
         case showMenuBarMemChart = "showMenuBarMemChart"
@@ -277,6 +282,11 @@ class PreferencesManager: ObservableObject {
     @Published var showMenuBarFanSpeed: Bool = false
     @Published var showMenuBarBattery: Bool = false
     @Published var showMenuBarWiFi: Bool = false
+    @Published var showMenuBarRemoteMac: Bool = false
+    /// The remote Mac the menu bar item shows; empty for a count of all of them.
+    @Published var menuBarRemoteMacName: String = ""
+    /// Addresses of Macs Bonjour can't find (another network, a VPN), comma-separated.
+    @Published var remoteMacAddresses: String = ""
     /// Offer this Mac's readings to other Macs running Mac Stats on the local network.
     @Published var shareStatsOnNetwork: Bool = true
     @Published var showMenuBarCPUChart: Bool = false
@@ -386,6 +396,7 @@ class PreferencesManager: ObservableObject {
         case .fanSpeed: return \.showMenuBarFanSpeed
         case .battery:  return \.showMenuBarBattery
         case .wifi:     return \.showMenuBarWiFi
+        case .remoteMac: return \.showMenuBarRemoteMac
         }
     }
 
@@ -399,7 +410,7 @@ class PreferencesManager: ObservableObject {
         case .fanSpeed: return \.showMenuBarFanChart
         case .disk:     return \.showMenuBarDiskChart
         case .network:  return \.showMenuBarNetworkChart
-        case .uptime, .battery, .wifi: return nil
+        case .uptime, .battery, .wifi, .remoteMac: return nil
         }
     }
 
@@ -408,7 +419,7 @@ class PreferencesManager: ObservableObject {
     static func supportsOnlyWhenHigh(_ stat: MenuBarStatID) -> Bool {
         switch stat {
         case .cpu, .memory, .disk, .power, .cpuTemp, .fanSpeed: return true
-        case .network, .uptime, .battery, .wifi: return false
+        case .network, .uptime, .battery, .wifi, .remoteMac: return false
         }
     }
 
@@ -449,6 +460,9 @@ class PreferencesManager: ObservableObject {
         UserDefaults.standard.set(showMenuBarFanSpeed, forKey: Keys.showMenuBarFanSpeed.rawValue)
         UserDefaults.standard.set(showMenuBarBattery, forKey: Keys.showMenuBarBattery.rawValue)
         UserDefaults.standard.set(showMenuBarWiFi, forKey: Keys.showMenuBarWiFi.rawValue)
+        UserDefaults.standard.set(showMenuBarRemoteMac, forKey: Keys.showMenuBarRemoteMac.rawValue)
+        UserDefaults.standard.set(menuBarRemoteMacName, forKey: Keys.menuBarRemoteMacName.rawValue)
+        UserDefaults.standard.set(remoteMacAddresses, forKey: Keys.remoteMacAddresses.rawValue)
         UserDefaults.standard.set(shareStatsOnNetwork, forKey: Keys.shareStatsOnNetwork.rawValue)
         UserDefaults.standard.set(showMenuBarCPUChart, forKey: Keys.showMenuBarCPUChart.rawValue)
         UserDefaults.standard.set(showMenuBarMemChart, forKey: Keys.showMenuBarMemChart.rawValue)
@@ -527,6 +541,9 @@ class PreferencesManager: ObservableObject {
         showMenuBarFanSpeed = UserDefaults.standard.object(forKey: Keys.showMenuBarFanSpeed.rawValue) as? Bool ?? false
         showMenuBarBattery = UserDefaults.standard.object(forKey: Keys.showMenuBarBattery.rawValue) as? Bool ?? false
         showMenuBarWiFi = UserDefaults.standard.object(forKey: Keys.showMenuBarWiFi.rawValue) as? Bool ?? false
+        showMenuBarRemoteMac = UserDefaults.standard.object(forKey: Keys.showMenuBarRemoteMac.rawValue) as? Bool ?? false
+        menuBarRemoteMacName = UserDefaults.standard.string(forKey: Keys.menuBarRemoteMacName.rawValue) ?? ""
+        remoteMacAddresses = UserDefaults.standard.string(forKey: Keys.remoteMacAddresses.rawValue) ?? ""
         shareStatsOnNetwork = UserDefaults.standard.object(forKey: Keys.shareStatsOnNetwork.rawValue) as? Bool ?? true
         showMenuBarCPUChart = UserDefaults.standard.object(forKey: Keys.showMenuBarCPUChart.rawValue) as? Bool ?? false
         showMenuBarMemChart = UserDefaults.standard.object(forKey: Keys.showMenuBarMemChart.rawValue) as? Bool ?? false
@@ -616,6 +633,9 @@ class PreferencesManager: ObservableObject {
             $showMenuBarFanSpeed.map { _ in () }.eraseToAnyPublisher(),
             $showMenuBarBattery.map { _ in () }.eraseToAnyPublisher(),
             $showMenuBarWiFi.map { _ in () }.eraseToAnyPublisher(),
+            $showMenuBarRemoteMac.map { _ in () }.eraseToAnyPublisher(),
+            $menuBarRemoteMacName.map { _ in () }.eraseToAnyPublisher(),
+            $remoteMacAddresses.map { _ in () }.eraseToAnyPublisher(),
             $shareStatsOnNetwork.map { _ in () }.eraseToAnyPublisher(),
             $showMenuBarCPUChart.map { _ in () }.eraseToAnyPublisher(),
             $showMenuBarMemChart.map { _ in () }.eraseToAnyPublisher(),

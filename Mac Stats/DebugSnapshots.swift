@@ -22,6 +22,8 @@ enum DebugSnapshots {
     }()
 
     static var isActive: Bool { outputDirectory != nil }
+    /// Set while the Remote Macs section is rendered with a Mac's details open.
+    static var showsRemoteMacDetail = false
 
     private static var started = false
 
@@ -32,6 +34,8 @@ enum DebugSnapshots {
         let wifi = WiFiManager()
         // Share and browse as the app does, so Remote Macs has peers to show
         // (and this run's own readings can be fetched while it waits).
+        // This Mac is listed too, so there is always one with every reading.
+        PeerStatsService.shared.browser.includesSelf = true
         PeerStatsService.shared.start(monitor: monitor, preferences: preferences)
         PeerStatsService.shared.browser.beginWatching()
 
@@ -66,6 +70,12 @@ enum DebugSnapshots {
                         await render(environment(MenuBarDropdownView()), size: nil, scheme: scheme,
                                      settle: tab == .network ? 9 : 2.5,
                                      to: directory.appendingPathComponent("dropdown-\(style.name.lowercased().replacingOccurrences(of: " ", with: ""))-\(tab.rawValue.lowercased())-\(suffix).png"))
+                        if style == .sidebar && tab == .otherMacs {
+                            showsRemoteMacDetail = true
+                            await render(environment(MenuBarDropdownView()), size: nil, scheme: scheme, settle: 2.5,
+                                         to: directory.appendingPathComponent("dropdown-sidebar-remote mac detail-\(suffix).png"))
+                            showsRemoteMacDetail = false
+                        }
                     }
                 }
                 let settingsSize = CGSize(width: 520, height: 600)
@@ -87,6 +97,7 @@ enum DebugSnapshots {
             }
             preferences.menuBarDisplayMode = .all
             preferences.menuBarOnlyWhenHigh = []
+            preferences.menuBarRemoteMacName = ""
             func menuBarItem(light: Bool) -> AnyView {
                 environment(MenuBarIconView(isLightBar: light)
                     .padding(.horizontal, 8)
@@ -100,6 +111,11 @@ enum DebugSnapshots {
             }
             await render(menuBarItem(light: true), size: nil, scheme: .light, settle: 0.5,
                          to: directory.appendingPathComponent("menubar-all-ring-light.png"))
+            if let name = PeerStatsService.shared.browser.peers.first?.displayName {
+                preferences.menuBarRemoteMacName = name
+                await render(menuBarItem(light: false), size: nil, scheme: .dark, settle: 0.5,
+                             to: directory.appendingPathComponent("menubar-one-remote-mac-dark.png"))
+            }
             preferences.menuBarOnlyWhenHigh = Set(MenuBarStatID.allCases.filter(PreferencesManager.supportsOnlyWhenHigh))
             await render(menuBarItem(light: false), size: nil, scheme: .dark, settle: 0.5,
                          to: directory.appendingPathComponent("menubar-only-when-high-dark.png"))

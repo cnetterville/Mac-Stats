@@ -10,10 +10,14 @@
 //  readings as JSON and closes; it reads nothing from the request, and it only
 //  answers addresses on private, link-local or loopback networks.
 //
-//  The dropdown browses for the service all the time (Bonjour is cheap) but
-//  fetches readings only while the dropdown is open, every few seconds.
+//  The dropdown browses for the service all the time (Bonjour is cheap). Readings
+//  are fetched every few seconds while the dropdown is open and once a minute
+//  otherwise, which keeps the sidebar and the menu bar item current.
 //
-//  Both sides stay on the Mac's own Ethernet or Wi-Fi interface (en*): never a
+//  Macs on another network (over a VPN, say) are not found by Bonjour; their
+//  addresses can be listed in Settings, and are tried on the service's usual port.
+//
+//  Sharing and Bonjour stay on the Mac's own Ethernet or Wi-Fi interface (en*): never a
 //  VLAN, VPN tunnel or other virtual interface, so a Mac that is also on a
 //  work VLAN or VPN neither advertises nor answers there.
 //
@@ -49,16 +53,51 @@ struct PeerStats: Codable, Equatable {
     var upload: Double
     var sampledAt: Date
 
+    // Later additions. All optional, so older and newer copies read each other.
+    /// The sharing copy's installation ID, to recognise the same Mac found twice.
+    var id: String?
+    /// Per-core usage, performance cores first.
+    var cores: [Double]?
+    var pCores: Int?
+    var eCores: Int?
+    /// 1, 5 and 15 minute load averages.
+    var load: [Double]?
+    var memoryAppGB: Double?
+    var memoryWiredGB: Double?
+    var memoryCompressedGB: Double?
+    var memoryCachedGB: Double?
+    var swapUsedGB: Double?
+    /// Percent of one core.
+    var topCPU: [PeerProcess]?
+    /// Percent of installed memory.
+    var topMemory: [PeerProcess]?
+    var processCount: Int?
+    var timeMachineConfigured: Bool?
+    var timeMachineBackingUp: Bool?
+    var lastBackup: Date?
+    /// "Wi-Fi" or "Ethernet".
+    var linkType: String?
+    var ssid: String?
+    var rssi: Int?
+    var ip: String?
+    /// Percent; nil on a Mac without a battery.
+    var batteryLevel: Double?
+    var batteryCharging: Bool?
+    var batteryPluggedIn: Bool?
+    var volumes: [PeerVolume]?
+    var gpuTemperature: Double?
+    var ssdTemperature: Double?
+
     var memoryPercent: Double { memoryTotalGB > 0 ? memoryUsedGB / memoryTotalGB * 100 : 0 }
     var diskPercent: Double { diskTotalGB > 0 ? (diskTotalGB - diskFreeGB) / diskTotalGB * 100 : 0 }
 
     /// This Mac's readings right now.
-    static func current(from monitor: SystemMonitor) -> PeerStats {
+    static func current(from monitor: SystemMonitor, linkIsWiFi: Bool? = nil) -> PeerStats {
         let version = ProcessInfo.processInfo.operatingSystemVersion
         let patch = version.patchVersion > 0 ? ".\(version.patchVersion)" : ""
         let fan = monitor.fanInfo
         let model = monitor.systemInfo.modelName
-        return PeerStats(
+        var stats = PeerStats(
             name: PeerStatsService.computerName,
             model: model == "Unknown" ? "" : model,
             chip: monitor.systemInfo.chipInfo,
@@ -77,6 +116,101 @@ struct PeerStats: Codable, Equatable {
             download: monitor.networkUsage.download,
             upload: monitor.networkUsage.upload,
             sampledAt: Date())
+
+        stats.id = PeerStatsService.installationID
+        stats.cores = monitor.cpuCoreUsages
+        stats.pCores = monitor.pCoreCount
+        stats.eCores = monitor.eCoreCount
+        let load = monitor.cpuLoadAverages
+        stats.load = [load.one, load.five, load.fifteen]
+        let memory = monitor.memoryComposition
+        stats.memoryAppGB = memory.app
+        stats.memoryWiredGB = memory.wired
+        stats.memoryCompressedGB = memory.compressed
+        stats.memoryCachedGB = memory.cached
+        stats.swapUsedGB = monitor.swapUsage.used
+        stats.topCPU = monitor.topProcesses.prefix(5).map { PeerProcess(name: $0.name, value: $0.cpuUsage) }
+        stats.topMemory = monitor.topMemoryProcesses.prefix(5).map { PeerProcess(name: $0.name, value: $0.memoryUsage) }
+        stats.processCount = monitor.processCount
+        stats.timeMachineConfigured = monitor.timeMachineInfo.isConfigured
+        stats.timeMachineBackingUp = monitor.timeMachineInfo.isBackingUp
+        stats.lastBackup = monitor.timeMachineInfo.lastBackupDate
+        if let linkIsWiFi {
+            stats.linkType = linkIsWiFi ? "Wi-Fi" : "Ethernet"
+            if linkIsWiFi {
+                let link = WiFiLink.current()
+                if link.isConnected {
+                    stats.ssid = link.ssid
+                    stats.rssi = link.rssi
+                }
+            }
+        }
+        if !monitor.localIPAddress.isEmpty { stats.ip = monitor.localIPAddress }
+        if monitor.batteryInfo.present {
+            stats.batteryLevel = monitor.batteryInfo.chargeLevel
+            stats.batteryCharging = monitor.batteryInfo.isCharging
+            stats.batteryPluggedIn = monitor.batteryInfo.isPluggedIn
+        }
+        stats.volumes = PeerVolumes.shared.current()
+        if monitor.gpuTemperature > 0 { stats.gpuTemperature = monitor.gpuTemperature }
+        if monitor.ssdTemperature > 0 { stats.ssdTemperature = monitor.ssdTemperature }
+        return stats
+    }
+}
+
+struct PeerProcess: Codable, Equatable {
+    var name: String
+    var value: Double
+}
+
+struct PeerVolume: Codable, Equatable {
+    var name: String
+    var totalGB: Double
+    var freeGB: Double
+
+    var usedPercent: Double { totalGB > 0 ? (totalGB - freeGB) / totalGB * 100 : 0 }
+}
+
+/// The Mac's local volumes, re-read at most once a minute and off the main thread.
+final class PeerVolumes: @unchecked Sendable {
+    static let shared = PeerVolumes()
+    private let lock = NSLock()
+    private var cached: [PeerVolume] = []
+    private var lastRead = Date.distantPast
+    private var reading = false
+
+    func current() -> [PeerVolume] {
+        lock.lock()
+        defer { lock.unlock() }
+        if !reading && Date().timeIntervalSince(lastRead) > 60 {
+            reading = true
+            DispatchQueue.global(qos: .utility).async { [self] in
+                let volumes = Self.read()
+                lock.lock()
+                cached = volumes
+                lastRead = Date()
+                reading = false
+                lock.unlock()
+            }
+        }
+        return cached
+    }
+
+    private static func read() -> [PeerVolume] {
+        let keys: [URLResourceKey] = [.volumeNameKey, .volumeTotalCapacityKey, .volumeAvailableCapacityKey,
+                                      .volumeAvailableCapacityForImportantUsageKey, .volumeIsLocalKey,
+                                      .volumeIsBrowsableKey]
+        let urls = FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: keys,
+                                                         options: [.skipHiddenVolumes]) ?? []
+        return urls.compactMap { url -> PeerVolume? in
+            guard let values = try? url.resourceValues(forKeys: Set(keys)),
+                  values.volumeIsLocal == true, values.volumeIsBrowsable != false,
+                  let total = values.volumeTotalCapacity, total > 0 else { return nil }
+            let important = values.volumeAvailableCapacityForImportantUsage ?? 0
+            let free = important > 0 ? Double(important) : Double(values.volumeAvailableCapacity ?? 0)
+            return PeerVolume(name: values.volumeName ?? url.lastPathComponent,
+                              totalGB: Double(total) / 1_000_000_000, freeGB: free / 1_000_000_000)
+        }
     }
 }
 
@@ -87,6 +221,11 @@ struct PeerStats: Codable, Equatable {
 final class PeerStatsService {
     static let shared = PeerStatsService()
     nonisolated static let serviceType = "_macstats._tcp"
+    /// The port sharing listens on when it is free, so a Mac on another network
+    /// can be reached by address alone. Bonjour carries the real port either way.
+    nonisolated static let preferredPort: UInt16 = 28765
+    /// Fires on the main thread after every round of fetches, for the menu bar item.
+    nonisolated(unsafe) static let peersDidChange = PassthroughSubject<Void, Never>()
 
     let browser = PeerStatsBrowser()
     private let server = PeerStatsServer()
@@ -99,7 +238,7 @@ final class PeerStatsService {
 
     /// Identifies this copy of Mac Stats in its Bonjour TXT record, so the
     /// browser can leave this Mac out of the list.
-    static let installationID: String = {
+    nonisolated static let installationID: String = {
         let key = "peerStatsInstallationID"
         if let saved = UserDefaults.standard.string(forKey: key) { return saved }
         let id = UUID().uuidString
@@ -121,10 +260,20 @@ final class PeerStatsService {
             .receive(on: DispatchQueue.main)
             .sink { [weak self, weak monitor] _ in
                 guard let self, let monitor else { return }
-                self.server.update(PeerStats.current(from: monitor))
+                self.server.update(PeerStats.current(from: monitor, linkIsWiFi: self.linkIsWiFi))
             }
             .store(in: &cancellables)
-        server.update(PeerStats.current(from: monitor))
+        server.update(PeerStats.current(from: monitor, linkIsWiFi: linkIsWiFi))
+
+        preferences.$remoteMacAddresses
+            .removeDuplicates()
+            .debounce(for: .seconds(1), scheduler: DispatchQueue.main)
+            .sink { [weak self] text in
+                self?.browser.setManualHosts(Self.parseAddresses(text))
+            }
+            .store(in: &cancellables)
+        browser.setManualHosts(Self.parseAddresses(preferences.remoteMacAddresses))
+        browser.startPolling(ownID: Self.installationID)
 
         preferences.$shareStatsOnNetwork
             .removeDuplicates()
@@ -141,6 +290,18 @@ final class PeerStatsService {
             Task { @MainActor in self?.useInterface(lan) }
         }
         pathMonitor.start(queue: .main)
+    }
+
+    private var linkIsWiFi: Bool? {
+        lanInterface.map { $0.type == .wifi }
+    }
+
+    /// Addresses typed in Settings, separated by commas, spaces or new lines.
+    nonisolated static func parseAddresses(_ text: String) -> [String] {
+        var seen = Set<String>()
+        return text.split(whereSeparator: { $0 == "," || $0 == ";" || $0.isWhitespace })
+            .map { String($0).lowercased() }
+            .filter { !$0.isEmpty && seen.insert($0).inserted }
     }
 
     /// The preferred physical Ethernet or Wi-Fi interface. VLANs (vlan*),
@@ -187,26 +348,32 @@ final class PeerStatsServer {
         lock.unlock()
     }
 
-    func start(name: String, id: String, interface: NWInterface) {
+    /// Listens on the preferred port; if another program holds it, on any free one.
+    func start(name: String, id: String, interface: NWInterface, anyPort: Bool = false) {
         queue.async { [self] in
             guard listener == nil else { return }
             let parameters = NWParameters.tcp
             parameters.includePeerToPeer = false
             parameters.requiredInterface = interface
-            guard let listener = try? NWListener(using: parameters) else { return }
+            parameters.allowLocalEndpointReuse = true
+            let port = anyPort ? NWEndpoint.Port.any : NWEndpoint.Port(rawValue: PeerStatsService.preferredPort) ?? .any
+            guard let listener = try? NWListener(using: parameters, on: port) else { return }
             listener.service = NWListener.Service(name: name, type: PeerStatsService.serviceType,
                                                   txtRecord: NWTXTRecord(["id": id, "v": "1"]))
             listener.newConnectionHandler = { [weak self] connection in
                 self?.serve(connection)
             }
             listener.stateUpdateHandler = { [weak self] state in
-                if case .failed = state {
-                    // Usually the network went away; try again in a while.
-                    self?.queue.asyncAfter(deadline: .now() + 30) {
+                if case .failed(let error) = state {
+                    // The preferred port is taken: use any port straight away.
+                    // Otherwise the network probably went away; try again in a while.
+                    var portTaken = false
+                    if !anyPort, case .posix(let code) = error, code == .EADDRINUSE { portTaken = true }
+                    self?.queue.asyncAfter(deadline: .now() + (portTaken ? 0.2 : 30)) {
                         guard let self, self.listener === listener else { return }
                         self.listener = nil
                         listener.cancel()
-                        self.start(name: name, id: id, interface: interface)
+                        self.start(name: name, id: id, interface: interface, anyPort: portTaken)
                     }
                 }
             }
@@ -280,35 +447,46 @@ final class PeerStatsServer {
 
 // MARK: - Browser
 
-/// Finds other Macs sharing their readings and, while watched, fetches them.
+/// Finds other Macs sharing their readings and fetches them: every few seconds
+/// while the dropdown is open, once a minute otherwise.
 @MainActor
 @Observable
 final class PeerStatsBrowser {
     struct Peer: Identifiable {
-        /// The Bonjour service name.
+        /// The Bonjour service name, or "address:<host>" for one listed in Settings.
         let id: String
         var endpoint: NWEndpoint
+        /// Listed by address in Settings rather than found by Bonjour.
+        var isManual = false
+        /// The installation ID from the Bonjour TXT record.
+        var advertisedID: String?
         var stats: PeerStats?
         var lastSuccess: Date?
         var failures = 0
 
-        var displayName: String { stats?.name ?? id }
-        /// No answer for a while: shown dimmed rather than dropped, since Bonjour
-        /// keeps advertising a Mac for a time after it sleeps.
-        var isResponding: Bool {
-            guard let lastSuccess else { return false }
-            return failures < 3 && Date().timeIntervalSince(lastSuccess) < 20
+        var displayName: String {
+            if let name = stats?.name { return name }
+            return isManual ? String(id.dropFirst("address:".count)) : id
         }
+        /// No answer several times running: shown dimmed rather than dropped, since
+        /// Bonjour keeps advertising a Mac for a time after it sleeps.
+        var isResponding: Bool { lastSuccess != nil && failures < 3 }
     }
 
+    /// The Macs to show. Leaves out this Mac and an address that turns
+    /// out to be a Mac Bonjour already found.
     private(set) var peers: [Peer] = []
 
+    @ObservationIgnored private var found: [Peer] = []
     @ObservationIgnored private var browser: NWBrowser?
     @ObservationIgnored private var ownID = ""
     @ObservationIgnored private var interface: NWInterface?
     @ObservationIgnored private var watchers = 0
     @ObservationIgnored private var pollTask: Task<Void, Never>?
-    private static let pollInterval: Duration = .seconds(3)
+    private static let watchedInterval: Duration = .seconds(3)
+    private static let idleInterval: Duration = .seconds(60)
+    /// Debug snapshot runs list this Mac too, so there is always a Mac to draw.
+    @ObservationIgnored var includesSelf = false
 
     func start(ownID: String, interface: NWInterface) {
         guard browser == nil else { return }
@@ -336,68 +514,130 @@ final class PeerStatsBrowser {
         browser.start(queue: .main)
     }
 
+    /// Stops Bonjour browsing. Macs listed by address stay.
     func stop() {
         browser?.cancel()
         browser = nil
         interface = nil
-        peers = []
+        found.removeAll { !$0.isManual }
+        publish()
     }
 
-    /// The dropdown calls these as it opens and closes; readings are only
-    /// fetched while someone is looking.
-    func beginWatching() {
-        watchers += 1
-        guard watchers == 1 else { return }
+    /// The addresses listed in Settings: "host" or "host:port".
+    func setManualHosts(_ hosts: [String]) {
+        var manual: [Peer] = []
+        for host in hosts {
+            let id = "address:\(host)"
+            guard let endpoint = Self.endpoint(for: host), !manual.contains(where: { $0.id == id }) else { continue }
+            if var existing = found.first(where: { $0.id == id }) {
+                existing.endpoint = endpoint
+                manual.append(existing)
+            } else {
+                manual.append(Peer(id: id, endpoint: endpoint, isManual: true))
+            }
+        }
+        found = found.filter { !$0.isManual } + manual
+        publish()
+        Task { await pollOnce() }
+    }
+
+    private static func endpoint(for text: String) -> NWEndpoint? {
+        var host = text
+        var port = PeerStatsService.preferredPort
+        let parts = text.split(separator: ":")
+        if parts.count == 2, let number = UInt16(parts[1]) {      // host:port (not a bare IPv6 address)
+            host = String(parts[0])
+            port = number
+        }
+        guard !host.isEmpty, let endpointPort = NWEndpoint.Port(rawValue: port) else { return nil }
+        return .hostPort(host: NWEndpoint.Host(host), port: endpointPort)
+    }
+
+    /// Starts the fetch loop; it runs for the life of the app.
+    func startPolling(ownID: String) {
+        self.ownID = ownID
+        restartPolling()
+    }
+
+    private func restartPolling() {
+        pollTask?.cancel()
         pollTask = Task { [weak self] in
             while !Task.isCancelled {
                 await self?.pollOnce()
-                try? await Task.sleep(for: Self.pollInterval)
+                let watched = (self?.watchers ?? 0) > 0
+                try? await Task.sleep(for: watched ? Self.watchedInterval : Self.idleInterval)
             }
         }
+    }
+
+    /// The dropdown calls these as it opens and closes; readings are fetched
+    /// every few seconds while someone is looking.
+    func beginWatching() {
+        watchers += 1
+        if watchers == 1 { restartPolling() }
     }
 
     func endWatching() {
         watchers = max(0, watchers - 1)
-        guard watchers == 0 else { return }
-        pollTask?.cancel()
-        pollTask = nil
     }
 
     private func apply(_ results: Set<NWBrowser.Result>) {
-        var found: [Peer] = []
+        var bonjour: [Peer] = []
         for result in results {
             guard case .service(let name, _, _, _) = result.endpoint else { continue }
-            if case .bonjour(let txt) = result.metadata, txt["id"] == ownID { continue }
-            if let existing = peers.first(where: { $0.id == name }) {
-                var peer = existing
-                peer.endpoint = result.endpoint
-                found.append(peer)
+            var advertisedID: String?
+            if case .bonjour(let txt) = result.metadata { advertisedID = txt["id"] }
+            if advertisedID == ownID && !includesSelf { continue }
+            if var existing = found.first(where: { $0.id == name && !$0.isManual }) {
+                existing.endpoint = result.endpoint
+                existing.advertisedID = advertisedID
+                bonjour.append(existing)
             } else {
-                found.append(Peer(id: name, endpoint: result.endpoint))
+                bonjour.append(Peer(id: name, endpoint: result.endpoint, advertisedID: advertisedID))
             }
         }
-        peers = found.sorted { $0.displayName.localizedStandardCompare($1.displayName) == .orderedAscending }
-        if watchers > 0 { Task { await pollOnce() } }
+        found = bonjour + found.filter(\.isManual)
+        publish()
+        Task { await pollOnce() }
+    }
+
+    private func publish() {
+        let bonjourIDs = Set(found.filter { !$0.isManual }.compactMap { $0.advertisedID ?? $0.stats?.id })
+        peers = found
+            .filter { peer in
+                guard peer.isManual, let id = peer.stats?.id else { return true }
+                return (id != ownID || includesSelf) && !bonjourIDs.contains(id)
+            }
+            .sorted { a, b in
+                // Macs that have answered first, then by name.
+                if (a.stats != nil) != (b.stats != nil) { return a.stats != nil }
+                return a.displayName.localizedStandardCompare(b.displayName) == .orderedAscending
+            }
+        PeerStatsService.peersDidChange.send()
     }
 
     private func pollOnce() async {
-        let targets = peers.map { ($0.id, $0.endpoint) }
+        let targets = found.map { ($0.id, $0.endpoint, $0.isManual) }
+        guard !targets.isEmpty else { return }
         let interface = self.interface
         await withTaskGroup(of: (String, PeerStats?).self) { group in
-            for (id, endpoint) in targets {
-                group.addTask { (id, try? await PeerStatsFetch.fetch(endpoint, interface: interface)) }
+            for (id, endpoint, isManual) in targets {
+                // An address may be reached over a VPN or another route, so only
+                // Bonjour's own results are held to the LAN interface.
+                group.addTask { (id, try? await PeerStatsFetch.fetch(endpoint, interface: isManual ? nil : interface)) }
             }
             for await (id, stats) in group {
-                guard let index = peers.firstIndex(where: { $0.id == id }) else { continue }
+                guard let index = found.firstIndex(where: { $0.id == id }) else { continue }
                 if let stats {
-                    peers[index].stats = stats
-                    peers[index].lastSuccess = Date()
-                    peers[index].failures = 0
+                    found[index].stats = stats
+                    found[index].lastSuccess = Date()
+                    found[index].failures = 0
                 } else {
-                    peers[index].failures += 1
+                    found[index].failures += 1
                 }
             }
         }
+        publish()
     }
 }
 

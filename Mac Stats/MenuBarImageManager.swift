@@ -80,6 +80,15 @@ class MenuBarImageManager: ObservableObject {
 
         configureRotationTimer()
 
+        // Remote Macs are fetched on their own schedule; redraw when the item shows them.
+        PeerStatsService.peersDidChange
+            .debounce(for: .milliseconds(100), scheduler: DispatchQueue.main)
+            .sink { [weak self] _ in
+                guard let self = self, !self.updatesDisabled, self.preferences?.showMenuBarRemoteMac == true else { return }
+                self.scheduleDelayedUpdate()
+            }
+            .store(in: &cancellables)
+
         ExternalIPManager.shared.objectWillChange
             .debounce(for: .milliseconds(100), scheduler: DispatchQueue.main)
             .receive(on: DispatchQueue.main)

@@ -61,6 +61,14 @@ struct GeneralSettingsView: View {
     @Environment(\.openWindow) private var openWindow
     let statsHistory: StatsHistoryLogger
 
+    /// The remote Macs found so far, plus the saved choice if that Mac is away.
+    private var remoteMacNames: [String] {
+        var names = PeerStatsService.shared.browser.peers.map(\.displayName)
+        let chosen = preferences.menuBarRemoteMacName
+        if !chosen.isEmpty && !names.contains(chosen) { names.append(chosen) }
+        return names
+    }
+
     var body: some View {
         Form {
             Section("Startup") {
@@ -71,6 +79,19 @@ struct GeneralSettingsView: View {
                 Toggle(isOn: $preferences.shareStatsOnNetwork) {
                     Text("Share This Mac’s Stats on the Local Network")
                     Text("Other Macs running Mac Stats show this Mac under Remote Macs. Read-only, and only answered on local network addresses.")
+                }
+                TextField(text: $preferences.remoteMacAddresses, prompt: Text("192.168.1.20, studio.example.com")) {
+                    Text("Macs on Other Networks")
+                    Text("Macs on this network are found automatically. List the addresses of any others, such as a Mac reached over a VPN, separated by commas.")
+                }
+                Picker(selection: $preferences.menuBarRemoteMacName) {
+                    Text("How Many Are Answering").tag("")
+                    ForEach(remoteMacNames, id: \.self) { name in
+                        Text(name).tag(name)
+                    }
+                } label: {
+                    Text("Menu Bar Item Shows")
+                    Text("Turn the Remote Macs item on in the Menu Bar tab.")
                 }
             } header: {
                 Text("Remote Macs")
@@ -227,7 +248,7 @@ struct MenuBarSettingsView: View {
                         preferences.menuBarStatOrder.move(fromOffsets: from, toOffset: to)
                     }
                 }
-                .frame(height: 290)
+                .frame(height: 318)
             } header: {
                 Text("Stats")
             } footer: {
