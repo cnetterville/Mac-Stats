@@ -2,7 +2,7 @@
 //  PeerStats.swift
 //  Mac Stats
 //
-//  Other Macs: each copy of Mac Stats can share its own readings on the local
+//  Remote Macs: each copy of Mac Stats can share its own readings on the local
 //  network and show the readings of the others.
 //
 //  Sharing is a tiny read-only HTTP service on a system-chosen port, advertised

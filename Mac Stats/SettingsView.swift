@@ -70,10 +70,10 @@ struct GeneralSettingsView: View {
             Section {
                 Toggle(isOn: $preferences.shareStatsOnNetwork) {
                     Text("Share This Mac’s Stats on the Local Network")
-                    Text("Other Macs running Mac Stats show this Mac under Other Macs. Read-only, and only answered on local network addresses.")
+                    Text("Other Macs running Mac Stats show this Mac under Remote Macs. Read-only, and only answered on local network addresses.")
                 }
             } header: {
-                Text("Other Macs")
+                Text("Remote Macs")
             }
 
             Section("Units") {

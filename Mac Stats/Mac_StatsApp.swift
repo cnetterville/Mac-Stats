@@ -105,7 +105,7 @@ struct MenuBarDropdownView: View {
         case disk = "Disk"
         case power = "Power"
         case battery = "Battery"
-        case otherMacs = "Other Macs"
+        case otherMacs = "Remote Macs"
 
         var icon: String {
             switch self {

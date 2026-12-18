@@ -2,7 +2,7 @@
 //  OtherMacsView.swift
 //  Mac Stats
 //
-//  The dropdown's Other Macs section: one card per Mac on the local network
+//  The dropdown's Remote Macs section: one card per Mac on the local network
 //  that is running Mac Stats with sharing on (see PeerStats.swift).
 //
 

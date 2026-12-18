@@ -30,7 +30,7 @@ enum DebugSnapshots {
         started = true
         monitor.viewerDidAppear()
         let wifi = WiFiManager()
-        // Share and browse as the app does, so Other Macs has peers to show
+        // Share and browse as the app does, so Remote Macs has peers to show
         // (and this run's own readings can be fetched while it waits).
         PeerStatsService.shared.start(monitor: monitor, preferences: preferences)
         PeerStatsService.shared.browser.beginWatching()
