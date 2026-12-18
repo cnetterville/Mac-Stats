@@ -30,6 +30,10 @@ enum DebugSnapshots {
         started = true
         monitor.viewerDidAppear()
         let wifi = WiFiManager()
+        // Share and browse as the app does, so Other Macs has peers to show
+        // (and this run's own readings can be fetched while it waits).
+        PeerStatsService.shared.start(monitor: monitor, preferences: preferences)
+        PeerStatsService.shared.browser.beginWatching()
 
         Task { @MainActor in
             // Let a few refreshes land so values and trend lines have data.
@@ -49,7 +53,9 @@ enum DebugSnapshots {
                 let suffix = scheme == .dark ? "dark" : "light"
                 for style in DropdownNavigationStyle.allCases {
                     preferences.dropdownNavigationStyle = style
-                    for tab in MenuBarDropdownView.MonitorTab.allCases where tab != .battery || monitor.batteryInfo.present {
+                    for tab in MenuBarDropdownView.MonitorTab.allCases
+                    where (tab != .battery || monitor.batteryInfo.present)
+                        && (tab != .otherMacs || !PeerStatsService.shared.browser.peers.isEmpty) {
                         // The dropdown restores its tab from this key when it is created.
                         UserDefaults.standard.set(tab.rawValue, forKey: "lastMenuTab")
                         // Only the Overview is needed in both navigation styles.

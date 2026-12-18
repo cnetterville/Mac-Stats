@@ -105,6 +105,7 @@ struct MenuBarDropdownView: View {
         case disk = "Disk"
         case power = "Power"
         case battery = "Battery"
+        case otherMacs = "Other Macs"
 
         var icon: String {
             switch self {
@@ -115,13 +116,23 @@ struct MenuBarDropdownView: View {
             case .disk:     return "internaldrive.fill"
             case .power:    return "bolt.fill"
             case .battery:  return "battery.100"
+            case .otherMacs: return "desktopcomputer"
             }
         }
     }
 
     private var visibleTabs: [MonitorTab] {
-        MonitorTab.allCases.filter { $0 != .battery || systemMonitor.batteryInfo.present }
+        MonitorTab.allCases.filter { tab in
+            switch tab {
+            case .battery:   return systemMonitor.batteryInfo.present
+            case .otherMacs: return !peerBrowser.peers.isEmpty
+            default:         return true
+            }
+        }
     }
+
+    /// Other Macs sharing their readings; the section appears once one is found.
+    private var peerBrowser: PeerStatsBrowser { PeerStatsService.shared.browser }
 
     /// The sidebar shows every reading itself, so it has no Overview section.
     private var railTabs: [MonitorTab] {
@@ -149,6 +160,10 @@ struct MenuBarDropdownView: View {
         .background(.thickMaterial)
         .onAppear {
             bluetoothBatteries.preferences = preferences
+            peerBrowser.beginWatching()
+        }
+        .onDisappear {
+            peerBrowser.endWatching()
         }
     }
 
@@ -217,6 +232,8 @@ struct MenuBarDropdownView: View {
                 case .battery:
                     BatterySectionView()
                         .environment(systemMonitor)
+                case .otherMacs:
+                    OtherMacsSectionView(browser: peerBrowser)
                 }
             }
             .animation(.easeInOut(duration: 0.18), value: shownTab)
@@ -432,6 +449,15 @@ struct MenuBarDropdownView: View {
             let level = battery.chargeLevel
             let status: StatStatus = battery.isPluggedIn ? .normal : level < 20 ? .critical : level < 40 ? .warning : .normal
             return RailReading(value: String(format: "%.0f%%", level), fraction: level / 100, status: status)
+        case .otherMacs:
+            let peers = peerBrowser.peers
+            let lines = peers.prefix(3).map { peer -> String in
+                guard let stats = peer.stats else { return peer.displayName }
+                return peer.isResponding
+                    ? "\(peer.displayName) · \(String(format: "%.0f%%", stats.cpu))"
+                    : "\(peer.displayName) · not responding"
+            }
+            return RailReading(value: "\(peers.count)", details: Array(lines))
         case .overview:
             return RailReading(value: "")
         }
@@ -614,7 +640,7 @@ struct MenuBarDropdownView: View {
             return systemMonitor.batteryInfo.present
                 && !systemMonitor.batteryInfo.isCharging
                 && systemMonitor.batteryInfo.chargeLevel < 20
-        case .overview, .network, .power:
+        case .overview, .network, .power, .otherMacs:
             return false
         }
     }
@@ -3922,6 +3948,7 @@ struct MenuBarLabelView: View {
             systemMonitor.preferences = preferences
             ExternalIPManager.shared.setPreferences(preferences)
             statsHistory.start(monitor: systemMonitor)
+            PeerStatsService.shared.start(monitor: systemMonitor, preferences: preferences)
 
             imageManager.updateDependencies(
                 systemMonitor: systemMonitor,

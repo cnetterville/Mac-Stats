@@ -174,7 +174,7 @@ enum OverviewTileID: String, CaseIterable, Identifiable, Codable {
 }
 
 enum MenuBarStatID: String, CaseIterable, Identifiable, Codable {
-    case cpu, memory, disk, network, uptime, power, cpuTemp, fanSpeed, battery
+    case cpu, memory, disk, network, uptime, power, cpuTemp, fanSpeed, battery, wifi
     var id: String { rawValue }
     var label: String {
         switch self {
@@ -187,6 +187,7 @@ enum MenuBarStatID: String, CaseIterable, Identifiable, Codable {
         case .cpuTemp: return "CPU Temp"
         case .fanSpeed: return "Fan Speed"
         case .battery: return "Battery / Power"
+        case .wifi: return "Wi-Fi"
         }
     }
     var icon: String {
@@ -200,6 +201,7 @@ enum MenuBarStatID: String, CaseIterable, Identifiable, Codable {
         case .cpuTemp: return "thermometer"
         case .fanSpeed: return "fan"
         case .battery: return "battery.75"
+        case .wifi: return "wifi"
         }
     }
 }
@@ -216,6 +218,8 @@ class PreferencesManager: ObservableObject {
         case showMenuBarCPUTemp = "showMenuBarCPUTemp"
         case showMenuBarFanSpeed = "showMenuBarFanSpeed"
         case showMenuBarBattery = "showMenuBarBattery"
+        case showMenuBarWiFi = "showMenuBarWiFi"
+        case shareStatsOnNetwork = "shareStatsOnNetwork"
         case showMenuBarCPUChart = "showMenuBarCPUChart"
         case showMenuBarMemChart = "showMenuBarMemChart"
         case showMenuBarPowerChart = "showMenuBarPowerChart"
@@ -272,6 +276,9 @@ class PreferencesManager: ObservableObject {
     @Published var showMenuBarCPUTemp: Bool = false
     @Published var showMenuBarFanSpeed: Bool = false
     @Published var showMenuBarBattery: Bool = false
+    @Published var showMenuBarWiFi: Bool = false
+    /// Offer this Mac's readings to other Macs running Mac Stats on the local network.
+    @Published var shareStatsOnNetwork: Bool = true
     @Published var showMenuBarCPUChart: Bool = false
     @Published var showMenuBarMemChart: Bool = false
     @Published var showMenuBarPowerChart: Bool = false
@@ -378,6 +385,7 @@ class PreferencesManager: ObservableObject {
         case .cpuTemp:  return \.showMenuBarCPUTemp
         case .fanSpeed: return \.showMenuBarFanSpeed
         case .battery:  return \.showMenuBarBattery
+        case .wifi:     return \.showMenuBarWiFi
         }
     }
 
@@ -391,7 +399,7 @@ class PreferencesManager: ObservableObject {
         case .fanSpeed: return \.showMenuBarFanChart
         case .disk:     return \.showMenuBarDiskChart
         case .network:  return \.showMenuBarNetworkChart
-        case .uptime, .battery: return nil
+        case .uptime, .battery, .wifi: return nil
         }
     }
 
@@ -400,7 +408,7 @@ class PreferencesManager: ObservableObject {
     static func supportsOnlyWhenHigh(_ stat: MenuBarStatID) -> Bool {
         switch stat {
         case .cpu, .memory, .disk, .power, .cpuTemp, .fanSpeed: return true
-        case .network, .uptime, .battery: return false
+        case .network, .uptime, .battery, .wifi: return false
         }
     }
 
@@ -440,6 +448,8 @@ class PreferencesManager: ObservableObject {
         UserDefaults.standard.set(showMenuBarCPUTemp, forKey: Keys.showMenuBarCPUTemp.rawValue)
         UserDefaults.standard.set(showMenuBarFanSpeed, forKey: Keys.showMenuBarFanSpeed.rawValue)
         UserDefaults.standard.set(showMenuBarBattery, forKey: Keys.showMenuBarBattery.rawValue)
+        UserDefaults.standard.set(showMenuBarWiFi, forKey: Keys.showMenuBarWiFi.rawValue)
+        UserDefaults.standard.set(shareStatsOnNetwork, forKey: Keys.shareStatsOnNetwork.rawValue)
         UserDefaults.standard.set(showMenuBarCPUChart, forKey: Keys.showMenuBarCPUChart.rawValue)
         UserDefaults.standard.set(showMenuBarMemChart, forKey: Keys.showMenuBarMemChart.rawValue)
         UserDefaults.standard.set(showMenuBarPowerChart, forKey: Keys.showMenuBarPowerChart.rawValue)
@@ -516,6 +526,8 @@ class PreferencesManager: ObservableObject {
         showMenuBarCPUTemp = UserDefaults.standard.object(forKey: Keys.showMenuBarCPUTemp.rawValue) as? Bool ?? false
         showMenuBarFanSpeed = UserDefaults.standard.object(forKey: Keys.showMenuBarFanSpeed.rawValue) as? Bool ?? false
         showMenuBarBattery = UserDefaults.standard.object(forKey: Keys.showMenuBarBattery.rawValue) as? Bool ?? false
+        showMenuBarWiFi = UserDefaults.standard.object(forKey: Keys.showMenuBarWiFi.rawValue) as? Bool ?? false
+        shareStatsOnNetwork = UserDefaults.standard.object(forKey: Keys.shareStatsOnNetwork.rawValue) as? Bool ?? true
         showMenuBarCPUChart = UserDefaults.standard.object(forKey: Keys.showMenuBarCPUChart.rawValue) as? Bool ?? false
         showMenuBarMemChart = UserDefaults.standard.object(forKey: Keys.showMenuBarMemChart.rawValue) as? Bool ?? false
         showMenuBarPowerChart = UserDefaults.standard.object(forKey: Keys.showMenuBarPowerChart.rawValue) as? Bool ?? false
@@ -603,6 +615,8 @@ class PreferencesManager: ObservableObject {
             $showMenuBarCPUTemp.map { _ in () }.eraseToAnyPublisher(),
             $showMenuBarFanSpeed.map { _ in () }.eraseToAnyPublisher(),
             $showMenuBarBattery.map { _ in () }.eraseToAnyPublisher(),
+            $showMenuBarWiFi.map { _ in () }.eraseToAnyPublisher(),
+            $shareStatsOnNetwork.map { _ in () }.eraseToAnyPublisher(),
             $showMenuBarCPUChart.map { _ in () }.eraseToAnyPublisher(),
             $showMenuBarMemChart.map { _ in () }.eraseToAnyPublisher(),
             $showMenuBarPowerChart.map { _ in () }.eraseToAnyPublisher(),

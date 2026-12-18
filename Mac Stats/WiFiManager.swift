@@ -75,6 +75,32 @@ struct WiFiInfo {
     )
 }
 
+// MARK: - Wi-Fi link (menu bar)
+
+/// The current Wi-Fi association, read straight from CoreWLAN. Cheap enough to
+/// call on every menu bar redraw, which is what keeps the signal current there.
+struct WiFiLink {
+    var isPoweredOn: Bool
+    /// Nil when not associated, or when Mac Stats lacks Location access.
+    var ssid: String?
+    /// dBm; 0 when not associated.
+    var rssi: Int
+
+    var isConnected: Bool { isPoweredOn && rssi != 0 }
+
+    /// Signal from 0 (−90 dBm or weaker) to 1 (−50 dBm or stronger), for the bars symbol.
+    var quality: Double { isConnected ? min(max(Double(rssi + 90) / 40, 0), 1) : 0 }
+
+    static func current() -> WiFiLink {
+        guard let interface = CWWiFiClient.shared().interface() else {
+            return WiFiLink(isPoweredOn: false, ssid: nil, rssi: 0)
+        }
+        let powered = interface.powerOn()
+        return WiFiLink(isPoweredOn: powered, ssid: powered ? interface.ssid() : nil,
+                        rssi: powered ? interface.rssiValue() : 0)
+    }
+}
+
 // MARK: - WiFi Manager
 class WiFiManager: NSObject, ObservableObject, CLLocationManagerDelegate {
     @Published var wifiInfo: WiFiInfo = .disconnected

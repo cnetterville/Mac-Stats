@@ -67,6 +67,15 @@ struct GeneralSettingsView: View {
                 Toggle("Launch at Startup", isOn: $preferences.launchAtStartup)
             }
 
+            Section {
+                Toggle(isOn: $preferences.shareStatsOnNetwork) {
+                    Text("Share This Mac’s Stats on the Local Network")
+                    Text("Other Macs running Mac Stats show this Mac under Other Macs. Read-only, and only answered on local network addresses.")
+                }
+            } header: {
+                Text("Other Macs")
+            }
+
             Section("Units") {
                 Picker("Temperature", selection: $preferences.temperatureUnit) {
                     Text("Celsius (°C)").tag(TemperatureUnit.celsius)
@@ -218,7 +227,7 @@ struct MenuBarSettingsView: View {
                         preferences.menuBarStatOrder.move(fromOffsets: from, toOffset: to)
                     }
                 }
-                .frame(height: 262)
+                .frame(height: 290)
             } header: {
                 Text("Stats")
             } footer: {

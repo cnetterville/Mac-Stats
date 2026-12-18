@@ -54,6 +54,8 @@ struct MenuBarIconView: View {
     /// to 10% doesn't move the chart beside it or the items to its left.
     static let percentColumnWidth: CGFloat = 32
     static let readingColumnWidth: CGFloat = 36
+    /// Room for a network name of about ten characters; longer names are cut short.
+    static let wifiColumnWidth: CGFloat = 68
 
     /// Width of the single gauge shown in `.compact` display mode.
     static let compactWidth: CGFloat = 22
@@ -90,6 +92,7 @@ struct MenuBarIconView: View {
         case .cpuTemp:  return reading + (preferences.showMenuBarTempChart ? chart : 0)
         case .fanSpeed: return reading + (preferences.showMenuBarFanChart ? chart : 0)
         case .battery:  return reading
+        case .wifi:     return wifiColumnWidth
         }
     }
 
@@ -104,6 +107,7 @@ struct MenuBarIconView: View {
         case .cpuTemp:  return preferences.showMenuBarCPUTemp
         case .fanSpeed: return preferences.showMenuBarFanSpeed
         case .battery:  return preferences.showMenuBarBattery
+        case .wifi:     return preferences.showMenuBarWiFi
         }
     }
 
@@ -201,7 +205,7 @@ struct MenuBarIconView: View {
         case .power:
             let profile = systemMonitor.thermalProfile
             return currentWatts >= profile.powerOrange ? .critical : currentWatts >= profile.powerYellow ? .warning : .normal
-        case .network, .uptime, .battery: return nil
+        case .network, .uptime, .battery, .wifi: return nil
         }
     }
 
@@ -225,6 +229,7 @@ struct MenuBarIconView: View {
         case .cpuTemp:  cpuTempStatView()
         case .fanSpeed: fanStatView()
         case .battery:  batteryStatView()
+        case .wifi:     wifiStatView()
         }
     }
 
@@ -564,6 +569,42 @@ struct MenuBarIconView: View {
         }
         .frame(width: Self.slotWidth(.fanSpeed, preferences: preferences))
         .monospacedDigit()
+    }
+
+    /// The Wi-Fi network over its signal bars, like the other stats' label over value.
+    /// Without Location access macOS hides the name, so the signal in dBm stands in.
+    @ViewBuilder
+    private func wifiStatView() -> some View {
+        let link = WiFiLink.current()
+        let status: StatStatus = link.rssi <= -80 ? .critical : link.rssi <= -70 ? .warning : .normal
+        let tint = link.isConnected ? color(for: status) : neutral.opacity(0.65)
+        VStack(alignment: .leading, spacing: compactSpacing) {
+            HStack(spacing: 3) {
+                if preferences.menuBarLabelStyle == .text {
+                    Text("WI-FI")
+                        .font(labelFont)
+                        .tracking(0.6)
+                        .foregroundStyle(neutral.opacity(isLightBar ? 0.6 : 0.65))
+                }
+                Image(systemName: link.isConnected ? "wifi" : "wifi.slash", variableValue: link.quality)
+                    .font(.system(size: 8, weight: .bold))
+                    .foregroundStyle(link.isConnected ? valueColor(tint) : neutral.opacity(0.65))
+            }
+            .frame(height: 11)
+            Text(wifiValue(link))
+                .font(dataFont)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .foregroundStyle(link.isConnected ? valueColor(tint) : neutral.opacity(0.65))
+        }
+        .frame(width: Self.slotWidth(.wifi, preferences: preferences), alignment: .leading)
+    }
+
+    private func wifiValue(_ link: WiFiLink) -> String {
+        guard link.isPoweredOn else { return "Off" }
+        guard link.isConnected else { return "None" }
+        if let ssid = link.ssid, !ssid.isEmpty { return ssid }
+        return "\(link.rssi) dBm"
     }
 
     private func formatRPM(_ rpm: Double) -> String {
