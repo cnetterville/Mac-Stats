@@ -46,6 +46,155 @@ struct OtherMacsSectionView: View {
     }
 }
 
+/// The sidebar style's Remote Macs section: every Mac in the same few lines, split
+/// by hairlines, with nothing coloured unless a reading is past its level.
+struct SidebarRemoteMacsPane: View {
+    @EnvironmentObject var preferences: PreferencesManager
+    let height: CGFloat
+    let browser: PeerStatsBrowser
+    @State private var selectedID: String?
+
+    var body: some View {
+        SidebarPane(height: height) {
+            if let peer = browser.peers.first(where: { $0.id == selectedID }) {
+                PeerDetailView(peer: peer, isPlain: true) { selectedID = nil }
+            } else {
+                list
+            }
+        }
+        #if DEBUG
+        .onAppear {
+            if DebugSnapshots.showsRemoteMacDetail {
+                selectedID = browser.peers.first { $0.stats?.cores != nil }?.id
+            }
+        }
+        #endif
+    }
+
+    @ViewBuilder
+    private var list: some View {
+        let answering = browser.peers.filter { $0.isResponding && $0.stats != nil }
+        let count = browser.peers.count
+        SidebarHeader(name: "Remote Macs", value: "\(answering.count)",
+                      unit: answering.count == count ? "answering" : "of \(count) answering",
+                      facts: comparison(answering))
+        VStack(spacing: 0) {
+            ForEach(browser.peers) { peer in
+                Divider()
+                Button {
+                    if peer.stats != nil { selectedID = peer.id }
+                } label: {
+                    row(peer)
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Shows this Mac’s details")
+            }
+        }
+    }
+
+    private func comparison(_ peers: [PeerStatsBrowser.Peer]) -> [SidebarFact] {
+        guard peers.count > 1 else { return [] }
+        var facts: [SidebarFact] = []
+        if let busiest = peers.max(by: { ($0.stats?.cpu ?? 0) < ($1.stats?.cpu ?? 0) }) {
+            facts.append(SidebarFact(label: "Busiest", value: busiest.displayName))
+        }
+        if let hottest = peers.max(by: { ($0.stats?.cpuTemperature ?? 0) < ($1.stats?.cpuTemperature ?? 0) }),
+           (hottest.stats?.cpuTemperature ?? 0) > 0 {
+            facts.append(SidebarFact(label: "Hottest", value: hottest.displayName))
+        }
+        return facts
+    }
+
+    private func row(_ peer: PeerStatsBrowser.Peer) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(peer.displayName)
+                    .font(.system(size: SidebarMetrics.nameSize, weight: .semibold))
+                Spacer(minLength: 8)
+                Text(state(peer))
+                    .font(.system(size: SidebarMetrics.detailSize))
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+                if peer.stats != nil {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(.tertiary)
+                        .accessibilityHidden(true)
+                }
+            }
+            if let stats = peer.stats {
+                HStack(alignment: .bottom, spacing: 14) {
+                    ZStack {
+                        TileSparkline(data: stats.cpuHistory, domain: trendDomain(stats))
+                            .fill(SidebarMetrics.level.opacity(0.2))
+                        TileSparkline(data: stats.cpuHistory, domain: trendDomain(stats), closed: false)
+                            .stroke(SidebarMetrics.level, style: StrokeStyle(lineWidth: 1.4, lineCap: .round, lineJoin: .round))
+                    }
+                    .frame(width: 96, height: 24)
+                    .accessibilityHidden(true)
+                    let levels = preferences.thresholds
+                    meter("CPU", stats.cpu, StatColorScale.status(stats.cpu, levels.cpu))
+                    meter("Mem", stats.memoryPercent, PeerFormat.memoryStatus(stats, levels))
+                    meter("Disk", stats.diskPercent, StatColorScale.status(stats.diskPercent, levels.disk))
+                }
+                Text(detail(stats))
+                    .font(.system(size: SidebarMetrics.detailSize))
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .lineLimit(1)
+        .padding(.vertical, 10)
+        .contentShape(Rectangle())
+        .opacity(peer.stats == nil || peer.isResponding ? 1 : 0.55)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func state(_ peer: PeerStatsBrowser.Peer) -> String {
+        guard let stats = peer.stats else { return peer.failures > 2 ? "Not answering" : "Connecting…" }
+        return peer.isResponding ? "Up \(PeerFormat.uptime(stats.uptime))" : "Not answering"
+    }
+
+    /// From zero, and never stretching a quiet Mac's trend past a quarter of the scale.
+    private func trendDomain(_ stats: PeerStats) -> ClosedRange<Double> {
+        0...max(stats.cpuHistory.max() ?? 0, 40)
+    }
+
+    private func detail(_ stats: PeerStats) -> String {
+        [stats.cpuTemperature > 0 ? PeerFormat.temperature(stats.cpuTemperature, preferences) : nil,
+         PeerFormat.link(stats), PeerFormat.battery(stats) ?? PeerFormat.backup(stats),
+         // Says why the memory reading is coloured when its percentage looks ordinary.
+         ["", "normal"].contains(stats.memoryPressure) ? nil : "memory pressure high"]
+            .compactMap { $0 }.joined(separator: " · ")
+    }
+
+    private func meter(_ label: String, _ percent: Double, _ status: StatStatus) -> some View {
+        VStack(spacing: 5) {
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text(label)
+                    .font(.system(size: SidebarMetrics.detailSize))
+                    .foregroundStyle(.secondary)
+                Spacer(minLength: 0)
+                Text(String(format: "%.0f%%", percent))
+                    .font(.system(size: SidebarMetrics.detailSize, weight: .semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(SidebarMetrics.alert(status) ?? Color.primary)
+            }
+            Capsule()
+                .fill(SidebarMetrics.track)
+                .frame(height: 4)
+                .overlay(alignment: .leading) {
+                    GeometryReader { proxy in
+                        Capsule()
+                            .fill(SidebarMetrics.alert(status) ?? SidebarMetrics.level)
+                            .frame(width: proxy.size.width * min(max(percent / 100, 0), 1))
+                    }
+                }
+        }
+        .frame(maxWidth: .infinity)
+    }
+}
+
 // MARK: - Formatting
 
 @MainActor
@@ -103,6 +252,19 @@ private enum PeerFormat {
         return String(format: "Battery %.0f%%", level) + state
     }
 
+    static func memoryStatus(_ stats: PeerStats, _ thresholds: StatThresholds) -> StatStatus {
+        switch stats.memoryPressure {
+        case "critical": return .critical
+        case "warning":  return .warning
+        default:         return StatColorScale.status(stats.memoryPercent, thresholds.memory)
+        }
+    }
+
+    /// The sidebar style's colours: blue unless the reading is past its level.
+    static func plainColor(_ status: StatStatus) -> Color {
+        SidebarMetrics.alert(status) ?? SidebarMetrics.level
+    }
+
     /// Memory follows the remote Mac's own pressure reading when it is raised.
     static func memoryColor(_ stats: PeerStats) -> Color {
         switch stats.memoryPressure {
@@ -119,6 +281,8 @@ private struct PeerMeter: View {
     let percent: Double
     let color: Color
     let detail: String
+    /// The number's colour when it differs from the bar's.
+    var numberColor: Color?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -131,7 +295,7 @@ private struct PeerMeter: View {
                 Text(String(format: "%.0f%%", percent))
                     .font(.system(size: Theme.FontSize.body, weight: .semibold))
                     .monospacedDigit()
-                    .foregroundStyle(color)
+                    .foregroundStyle(numberColor ?? color)
             }
             Capsule()
                 .fill(Color.primary.opacity(0.12))
@@ -156,6 +320,10 @@ private struct PeerMeter: View {
 /// CPU use in large type beside its recent trend.
 private struct PeerCPUTrend: View {
     let stats: PeerStats
+    var isPlain = false
+
+    private var status: StatStatus { StatColorScale.status(stats.cpu, StatColorScale.thresholds.cpu) }
+    private var color: Color { isPlain ? PeerFormat.plainColor(status) : StatColorScale.cpu(stats.cpu) }
 
     var body: some View {
         HStack(alignment: .bottom, spacing: Theme.Spacing.md) {
@@ -166,15 +334,15 @@ private struct PeerCPUTrend: View {
                 Text(String(format: "%.0f%%", stats.cpu))
                     .font(.system(size: 22, weight: .bold))
                     .monospacedDigit()
-                    .foregroundStyle(StatColorScale.cpu(stats.cpu))
+                    .foregroundStyle(isPlain && status == .normal ? Color.primary : color)
             }
             .frame(width: 64, alignment: .leading)
             if stats.cpuHistory.count >= 2 {
                 TileSparkline(data: stats.cpuHistory)
-                    .fill(StatColorScale.cpu(stats.cpu).opacity(0.12))
+                    .fill(color.opacity(isPlain ? 0.2 : 0.12))
                     .overlay(
                         TileSparkline(data: stats.cpuHistory, closed: false)
-                            .stroke(StatColorScale.cpu(stats.cpu).opacity(0.8),
+                            .stroke(color.opacity(isPlain ? 1 : 0.8),
                                     style: StrokeStyle(lineWidth: 1.4, lineCap: .round, lineJoin: .round))
                     )
                     .frame(height: 30)
@@ -288,6 +456,8 @@ private struct PeerCard: View {
 private struct PeerDetailView: View {
     @EnvironmentObject var preferences: PreferencesManager
     let peer: PeerStatsBrowser.Peer
+    /// Hairlines between the groups instead of cards, for the sidebar style.
+    var isPlain = false
     let close: () -> Void
 
     var body: some View {
@@ -341,14 +511,21 @@ private struct PeerDetailView: View {
                 }
             }
         }
-        .padding(.horizontal, Theme.Spacing.xs)
+        .padding(.horizontal, isPlain ? 0 : Theme.Spacing.xs)
     }
 
+    @ViewBuilder
     private func card(@ViewBuilder _ content: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.md, content: content)
-            .padding(Theme.Spacing.md)
+        let group = VStack(alignment: .leading, spacing: Theme.Spacing.md, content: content)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(CardBackground())
+        if isPlain {
+            Divider()
+            group
+        } else {
+            group
+                .padding(Theme.Spacing.md)
+                .background(CardBackground())
+        }
     }
 
     private func title(_ text: String, trailing: String = "") -> some View {
@@ -369,7 +546,7 @@ private struct PeerDetailView: View {
 
     private func cpu(_ stats: PeerStats) -> some View {
         card {
-            PeerCPUTrend(stats: stats)
+            PeerCPUTrend(stats: stats, isPlain: isPlain)
             if let cores = stats.cores, !cores.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
                     title(coreTitle(stats, count: cores.count), trailing: loadText(stats))
@@ -382,7 +559,7 @@ private struct PeerDetailView: View {
                                         VStack(spacing: 0) {
                                             Spacer(minLength: 0)
                                             RoundedRectangle(cornerRadius: 2, style: .continuous)
-                                                .fill(StatColorScale.cpu(usage))
+                                                .fill(isPlain ? SidebarMetrics.level : StatColorScale.cpu(usage))
                                                 .frame(height: max(2, proxy.size.height * min(max(usage / 100, 0), 1)))
                                         }
                                     }
@@ -435,9 +612,12 @@ private struct PeerDetailView: View {
 
     private func memory(_ stats: PeerStats) -> some View {
         card {
-            PeerMeter(label: "Memory", percent: stats.memoryPercent, color: PeerFormat.memoryColor(stats),
+            let status = PeerFormat.memoryStatus(stats, StatColorScale.thresholds)
+            PeerMeter(label: "Memory", percent: stats.memoryPercent,
+                      color: isPlain ? PeerFormat.plainColor(status) : PeerFormat.memoryColor(stats),
                       detail: String(format: "%.1f of %.0f GB used", stats.memoryUsedGB, stats.memoryTotalGB)
-                        + (stats.memoryPressure == "normal" ? "" : " · pressure \(stats.memoryPressure)"))
+                        + (stats.memoryPressure == "normal" ? "" : " · pressure \(stats.memoryPressure)"),
+                      numberColor: isPlain && status == .normal ? .primary : nil)
             let parts: [(String, Double?)] = [("App", stats.memoryAppGB), ("Wired", stats.memoryWiredGB),
                                               ("Compressed", stats.memoryCompressedGB), ("Cached", stats.memoryCachedGB),
                                               ("Swap", stats.swapUsedGB)]
@@ -472,9 +652,11 @@ private struct PeerDetailView: View {
     private func disks(_ volumes: [PeerVolume]) -> some View {
         card {
             ForEach(Array(volumes.enumerated()), id: \.offset) { _, volume in
+                let status = StatColorScale.status(volume.usedPercent, StatColorScale.thresholds.disk)
                 PeerMeter(label: volume.name, percent: volume.usedPercent,
-                          color: StatColorScale.disk(volume.usedPercent),
-                          detail: "\(PeerFormat.gigabytes(volume.freeGB)) free of \(PeerFormat.gigabytes(volume.totalGB))")
+                          color: isPlain ? PeerFormat.plainColor(status) : StatColorScale.disk(volume.usedPercent),
+                          detail: "\(PeerFormat.gigabytes(volume.freeGB)) free of \(PeerFormat.gigabytes(volume.totalGB))",
+                          numberColor: isPlain && status == .normal ? .primary : nil)
             }
         }
     }

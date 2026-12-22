@@ -5,7 +5,8 @@
 //  Debug builds only. Launching with `--snapshots <directory>` renders the
 //  dropdown tabs and the Settings tabs to PNG files with live data and then
 //  quits, so layout changes can be checked without clicking through the app
-//  (or when working on this Mac remotely).
+//  (or when working on this Mac remotely). `--sections cpu,remote` renders only
+//  those sidebar sections.
 //
 
 #if DEBUG
@@ -21,9 +22,18 @@ enum DebugSnapshots {
         return URL(fileURLWithPath: arguments[index + 1], isDirectory: true)
     }()
 
+    /// The sidebar sections after `--sections`; nil renders everything.
+    private static let onlySections: [String]? = {
+        let arguments = CommandLine.arguments
+        guard let index = arguments.firstIndex(of: "--sections"), index + 1 < arguments.count else { return nil }
+        return arguments[index + 1].split(separator: ",").map(String.init)
+    }()
+
     static var isActive: Bool { outputDirectory != nil }
     /// Set while the Remote Macs section is rendered with a Mac's details open.
     static var showsRemoteMacDetail = false
+    /// Set while a sidebar section is rendered with its second list open.
+    static var showsSidebarExtras = false
 
     private static var started = false
 
@@ -41,8 +51,22 @@ enum DebugSnapshots {
 
         Task { @MainActor in
             // Let a few refreshes land so values and trend lines have data.
-            try? await Task.sleep(for: .seconds(14))
+            try? await Task.sleep(for: .seconds(onlySections == nil ? 14 : 8))
             try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+
+            // A Mac without a battery can still check that section, with sample readings
+            // put back as often as the monitor clears them.
+            if onlySections?.contains("battery") == true && !monitor.batteryInfo.present {
+                Task { @MainActor in
+                    while true {
+                        monitor.batteryInfo = BatteryInfo(name: "Sample", isCharging: false, isPluggedIn: false, chargeLevel: 34,
+                                                          timeRemaining: 142, present: true, cycleCount: 212, health: "Good",
+                                                          temperature: 31, amperage: -1450, voltage: 12_300, maxCapacity: 91)
+                        try? await Task.sleep(for: .milliseconds(100))
+                    }
+                }
+                try? await Task.sleep(for: .milliseconds(200))
+            }
 
             func environment(_ view: some View) -> AnyView {
                 AnyView(view
@@ -60,6 +84,14 @@ enum DebugSnapshots {
                     for tab in MenuBarDropdownView.MonitorTab.allCases
                     where (tab != .battery || monitor.batteryInfo.present)
                         && (tab != .otherMacs || !PeerStatsService.shared.browser.peers.isEmpty) {
+                        // `--sections toptabs` checks the other style, whose sections are separate views.
+                        if style == .topTabs && onlySections?.contains("toptabs") == true {
+                            UserDefaults.standard.set(tab.rawValue, forKey: "lastMenuTab")
+                            await render(environment(MenuBarDropdownView()), size: nil, scheme: scheme, settle: 2.5,
+                                         to: directory.appendingPathComponent("dropdown-toptabs-\(tab.rawValue.lowercased())-\(suffix).png"))
+                            continue
+                        }
+                        if let onlySections, style != .sidebar || !onlySections.contains(where: tab.rawValue.lowercased().hasPrefix) { continue }
                         // The dropdown restores its tab from this key when it is created.
                         UserDefaults.standard.set(tab.rawValue, forKey: "lastMenuTab")
                         // Only the Overview is needed in both navigation styles.
@@ -68,8 +100,15 @@ enum DebugSnapshots {
                         if style == .sidebar && tab == .overview { continue }
                         // The Network tab opens its Wi-Fi list, and a scan takes several seconds.
                         await render(environment(MenuBarDropdownView()), size: nil, scheme: scheme,
-                                     settle: tab == .network ? 9 : 2.5,
+                                     settle: tab == .network ? 9 : tab == .power || tab == .cpu ? 6 : 2.5,
                                      to: directory.appendingPathComponent("dropdown-\(style.name.lowercased().replacingOccurrences(of: " ", with: ""))-\(tab.rawValue.lowercased())-\(suffix).png"))
+                        if style == .sidebar && [.cpu, .network, .disk, .power].contains(tab) {
+                            showsSidebarExtras = true
+                            await render(environment(MenuBarDropdownView()), size: nil, scheme: scheme,
+                                         settle: tab == .disk ? 4 : tab == .network ? 9 : 6,
+                                         to: directory.appendingPathComponent("dropdown-sidebar-\(tab.rawValue.lowercased())-more-\(suffix).png"))
+                            showsSidebarExtras = false
+                        }
                         if style == .sidebar && tab == .otherMacs {
                             showsRemoteMacDetail = true
                             await render(environment(MenuBarDropdownView()), size: nil, scheme: scheme, settle: 2.5,
@@ -78,6 +117,7 @@ enum DebugSnapshots {
                         }
                     }
                 }
+                if onlySections != nil { continue }
                 let settingsSize = CGSize(width: 520, height: 600)
                 await render(environment(GeneralSettingsView(statsHistory: history)), size: settingsSize, scheme: scheme,
                              to: directory.appendingPathComponent("settings-general-\(suffix).png"))
@@ -87,6 +127,10 @@ enum DebugSnapshots {
                              to: directory.appendingPathComponent("settings-dropdown-\(suffix).png"))
                 await render(environment(ThresholdSettingsView()), size: settingsSize, scheme: scheme,
                              to: directory.appendingPathComponent("settings-thresholds-\(suffix).png"))
+            }
+            if onlySections != nil {
+                NSApp.terminate(nil)
+                return
             }
             // The menu bar item with every stat and chart on, in each chart style,
             // then with every stat waiting for its warning level. These change

@@ -78,6 +78,7 @@ struct Mac_StatsApp: App {
 struct MenuBarDropdownView: View {
     @Environment(\.openWindow) private var openWindow
     @Environment(\.openSettings) private var openSettings
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(SystemMonitor.self) private var systemMonitor
     @EnvironmentObject var preferences: PreferencesManager
     @AppStorage("lastMenuTab") private var selectedTab: MonitorTab = .overview
@@ -92,10 +93,8 @@ struct MenuBarDropdownView: View {
     /// The scroll area never grows past this, keeping the whole dropdown at most ~620pt tall.
     private static let maxScrollHeight: CGFloat = 520
     private static let minScrollHeight: CGFloat = 160
-    /// Width of the section content; the sidebar style adds the rail beside it.
+    /// Width of the top tabs style; the sidebar style has its own (SidebarMetrics).
     private static let contentWidth: CGFloat = 350
-    /// The live sidebar: wide enough for a section name and its reading on one line.
-    private static let railWidth: CGFloat = 168
 
     enum MonitorTab: String, CaseIterable {
         case overview = "Overview"
@@ -185,19 +184,36 @@ struct MenuBarDropdownView: View {
         .frame(width: Self.contentWidth)
     }
 
-    /// Labeled rail on the left; the content column keeps the top-tabs width so the
-    /// section views lay out exactly the same in both styles.
+    /// The live sidebar beside the open section, at one size for every section so
+    /// nothing moves when switching between them (see SidebarSections.swift).
     private var sidebarLayout: some View {
-        HStack(spacing: 0) {
+        let height = SidebarMetrics.paneHeight(sections: railTabs.count)
+        return HStack(spacing: 0) {
             sidebarRail
+            sidebarPane(height: height)
+                // A new identity per section starts each one at the top.
+                .id(shownTab)
+        }
+        .frame(height: height)
+    }
 
-            Divider()
-
-            // When the rail is taller than a short tab's content, the content sits at
-            // the top and the dropdown keeps the rail's height instead of shrinking.
-            tabContent
-                .frame(maxHeight: .infinity, alignment: .top)
-                .frame(width: Self.contentWidth)
+    @ViewBuilder
+    private func sidebarPane(height: CGFloat) -> some View {
+        switch shownTab {
+        case .cpu, .overview:
+            SidebarCPUPane(height: height, extras: performanceExtras)
+        case .memory:
+            SidebarMemoryPane(height: height)
+        case .network:
+            SidebarNetworkPane(height: height)
+        case .disk:
+            SidebarDiskPane(height: height, extras: storageExtras)
+        case .power:
+            SidebarPowerPane(height: height, extras: performanceExtras, bluetooth: bluetoothBatteries)
+        case .battery:
+            SidebarBatteryPane(height: height, extras: performanceExtras)
+        case .otherMacs:
+            SidebarRemoteMacsPane(height: height, browser: peerBrowser)
         }
     }
 
@@ -259,45 +275,35 @@ struct MenuBarDropdownView: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(systemMonitor.systemInfo.modelName.isEmpty || systemMonitor.systemInfo.modelName == "Unknown"
                      ? "Mac" : systemMonitor.systemInfo.modelName)
-                    .font(.system(size: Theme.FontSize.headline, weight: .bold))
+                    .font(.system(size: 14, weight: .semibold))
                     .lineLimit(1)
                 Text("Up \(formatUptime(systemMonitor.systemInfo.uptime))")
-                    .font(.system(size: Theme.FontSize.caption))
+                    .font(.system(size: SidebarMetrics.detailSize))
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
             }
-            .padding(.horizontal, Theme.Spacing.sm + 2)
-            .padding(.bottom, Theme.Spacing.sm)
+            .padding(.horizontal, 10)
+            .padding(.bottom, 10)
+            .help("Last restart: \(systemMonitor.systemInfo.bootTime.formatted(date: .abbreviated, time: .shortened))")
 
-            GlassEffectContainer(spacing: 2) {
-                VStack(spacing: 2) {
-                    ForEach(railTabs, id: \.self) { tab in
-                        liveRailButton(for: tab)
-                    }
-                }
+            ForEach(railTabs, id: \.self) { tab in
+                liveRailButton(for: tab)
             }
 
-            Spacer(minLength: Theme.Spacing.md)
+            Spacer(minLength: Theme.Spacing.sm)
 
             if systemMonitor.timeMachineInfo.isConfigured {
-                HStack(spacing: 4) {
-                    Image(systemName: systemMonitor.timeMachineInfo.isBackingUp
-                          ? "arrow.clockwise.circle.fill" : "clock.arrow.circlepath")
-                        .foregroundStyle(systemMonitor.timeMachineInfo.isBackingUp ? Color.blue : Color.secondary)
-                    Text(systemMonitor.timeMachineInfo.isBackingUp
-                         ? "Backing up"
-                         : "Backup \(tmShortString(systemMonitor.timeMachineInfo.lastBackupDate))")
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.85)
-                }
-                .font(.system(size: Theme.FontSize.caption, weight: .medium))
-                .padding(.horizontal, Theme.Spacing.sm + 2)
-                .padding(.bottom, Theme.Spacing.sm)
-                .help("Time Machine")
+                Text(systemMonitor.timeMachineInfo.isBackingUp ? "Backing up"
+                     : systemMonitor.timeMachineInfo.lastBackupDate.map { "Backed up \(SidebarFormat.ago($0))" } ?? "No backup yet")
+                    .font(.system(size: SidebarMetrics.detailSize))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .padding(.horizontal, 10)
+                    .padding(.bottom, 4)
+                    .help("Time Machine")
             }
 
-            HStack(spacing: 2) {
+            HStack(spacing: 8) {
                 FooterIconButton(systemName: "chart.xyaxis.line", help: "Open History") {
                     openWindow(id: "history")
                     dismissMenu()
@@ -310,154 +316,111 @@ struct MenuBarDropdownView: View {
                     NSApplication.shared.terminate(nil)
                 }
             }
-            .padding(2)
-            .modifier(ControlCapsuleGlass())
-            .frame(maxWidth: .infinity)
+            // Lines the first symbol up with the text above it.
+            .padding(.leading, 3)
         }
-        .padding(.vertical, Theme.Spacing.md)
-        .padding(.horizontal, Theme.Spacing.sm)
-        .frame(width: Self.railWidth)
+        .padding(.top, 16)
+        .padding(.bottom, 10)
+        .padding(.horizontal, 10)
+        .frame(width: SidebarMetrics.railWidth)
         .frame(maxHeight: .infinity, alignment: .top)
-        .background(Color.primary.opacity(0.035))
+        .background(Color.black.opacity(colorScheme == .dark ? 0.22 : 0.05))
     }
 
-    /// One section in the live sidebar: its name and reading on one line, then a
-    /// level bar (CPU, memory, disk, battery) or a second reading (network, power).
+    /// One section in the live sidebar: its name and reading on one line, and one
+    /// line of detail below. Every row is the same height.
     private func liveRailButton(for tab: MonitorTab) -> some View {
         let isSelected = shownTab == tab
         let reading = railReading(for: tab)
         return Button {
-            withAnimation(.spring(response: 0.3, dampingFraction: 0.82)) {
-                selectedTab = tab
-            }
+            selectedTab = tab
         } label: {
-            VStack(alignment: .leading, spacing: reading.details.count > 1 ? 2 : 5) {
+            VStack(alignment: .leading, spacing: 3) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(tab.rawValue)
-                        .font(.system(size: Theme.FontSize.body, weight: .semibold))
-                        .foregroundStyle(.primary)
-                        .lineLimit(1)
                     Spacer(minLength: 4)
                     Text(reading.value)
-                        .font(.system(size: Theme.FontSize.body, weight: .semibold))
                         .monospacedDigit()
-                        .foregroundStyle(railColor(reading.status) ?? Color.primary)
-                        .lineLimit(1)
+                        .foregroundStyle(SidebarMetrics.alert(reading.status) ?? Color.primary)
                         .minimumScaleFactor(0.8)
                 }
-                if let fraction = reading.fraction {
-                    Capsule()
-                        .fill(Color.primary.opacity(0.12))
-                        .frame(height: 3)
-                        .overlay(alignment: .leading) {
-                            GeometryReader { proxy in
-                                Capsule()
-                                    .fill(railColor(reading.status) ?? Color.accentColor)
-                                    .frame(width: proxy.size.width * min(max(fraction, 0), 1))
-                            }
-                        }
-                        .accessibilityHidden(true)
-                } else {
-                    ForEach(Array(reading.details.enumerated()), id: \.offset) { index, line in
-                        // With no reading beside the name, the first line is the main reading.
-                        let isMain = index == 0 && reading.value.isEmpty
-                        Text(line)
-                            .font(.system(size: isMain ? Theme.FontSize.body : Theme.FontSize.caption,
-                                          weight: isMain ? .semibold : .regular))
-                            .foregroundStyle(isMain ? Color.primary : Color.secondary)
-                            .monospacedDigit()
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.85)
-                    }
-                }
+                .font(.system(size: SidebarMetrics.nameSize, weight: .semibold))
+                Text(reading.detail)
+                    .font(.system(size: SidebarMetrics.detailSize))
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+                    .minimumScaleFactor(0.85)
             }
-            .padding(.horizontal, Theme.Spacing.sm + 2)
-            .padding(.vertical, Theme.Spacing.sm)
-            .frame(maxWidth: .infinity, minHeight: 46, alignment: .leading)
-            .modifier(SelectedTabGlass(isSelected: isSelected, namespace: tabHighlightNS))
+            .lineLimit(1)
+            .padding(.horizontal, 10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(height: 56)
+            .background(
+                RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
+                    .fill(isSelected ? SidebarMetrics.level.opacity(colorScheme == .dark ? 0.3 : 0.16) : Color.clear)
+            )
             .contentShape(RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous))
         }
         .buttonStyle(.plain)
-        .help(tab.rawValue)
         .accessibilityLabel(tab.rawValue)
-        .accessibilityValue(([reading.value] + reading.details).filter { !$0.isEmpty }.joined(separator: ", "))
+        .accessibilityValue([reading.value, reading.detail].filter { !$0.isEmpty }.joined(separator: ", "))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
-    /// What a sidebar section shows: its main reading beside the name, then a
-    /// level bar or lines of smaller readings.
+    /// What a sidebar section shows: its reading beside the name and a detail below.
     private struct RailReading {
         var value: String
-        var fraction: Double? = nil
-        var details: [String] = []
+        var detail = ""
         var status: StatStatus = .normal
-    }
-
-    /// Orange and red for readings past their warning and critical levels; nil
-    /// leaves ordinary readings in the default colours.
-    private func railColor(_ status: StatStatus) -> Color? {
-        switch status {
-        case .normal:   return nil
-        case .warning:  return .orange
-        case .critical: return .red
-        }
     }
 
     private func railReading(for tab: MonitorTab) -> RailReading {
         let thresholds = preferences.thresholds
+        // The unit's letter is left off here; the open section shows it.
+        let temperature = systemMonitor.cpuTemperature > 0
+            ? String(SidebarFormat.temperature(systemMonitor.cpuTemperature, preferences).dropLast()) : nil
         switch tab {
         case .cpu:
             let usage = systemMonitor.cpuUsage
-            return RailReading(value: String(format: "%.0f%%", usage), fraction: usage / 100,
+            return RailReading(value: String(format: "%.0f%%", usage),
+                               detail: [temperature, String(format: "load %.1f", systemMonitor.cpuLoadAverages.one)]
+                                   .compactMap { $0 }.joined(separator: " · "),
                                status: StatColorScale.status(usage, thresholds.cpu))
         case .memory:
             let memory = systemMonitor.memoryUsage
             let percent = memory.total > 0 ? memory.used / memory.total * 100 : 0
-            return RailReading(value: String(format: "%.0f%%", percent), fraction: percent / 100,
+            return RailReading(value: String(format: "%.0f%%", percent),
+                               detail: String(format: "%.1f of %.1f GB", memory.used, memory.total),
                                status: StatColorScale.status(percent, thresholds.memory))
         case .disk:
             let disk = systemMonitor.diskUsage
             let percent = disk.total > 0 ? (disk.total - disk.free) / disk.total * 100 : 0
-            return RailReading(value: String(format: "%.0f%%", percent), fraction: percent / 100,
+            return RailReading(value: String(format: "%.0f%%", percent),
+                               detail: "\(SidebarFormat.gigabytes(disk.free)) free",
                                status: StatColorScale.status(percent, thresholds.disk))
         case .network:
-            let unit: NetworkFormatter.UnitType = preferences.networkUnit == .bits ? .bits : .bytes
-            let down = NetworkFormatter.formatNetworkValue(systemMonitor.networkUsage.download, unitType: unit,
-                                                           autoScale: preferences.autoScaleNetwork)
-            let up = NetworkFormatter.formatNetworkValue(systemMonitor.networkUsage.upload, unitType: unit,
-                                                         autoScale: preferences.autoScaleNetwork)
-            // Too long for the name's line in bits per second, so both rates go below it.
-            return RailReading(value: "", details: ["↓ \(down.value) \(down.unit)", "↑ \(up.value) \(up.unit)"])
+            let rates = SidebarFormat.ratePair(systemMonitor.networkUsage.download, systemMonitor.networkUsage.upload, preferences)
+            return RailReading(value: "↓ \(rates.a)", detail: "↑ \(rates.b) \(rates.unit)")
         case .power:
             let watts = systemMonitor.dcInPower > 0
                 ? systemMonitor.dcInPower : systemMonitor.powerConsumptionInfo.totalSystemPower
-            var parts: [String] = []
-            if systemMonitor.cpuTemperature > 0 {
-                let temp = systemMonitor.cpuTemperature
-                parts.append(preferences.temperatureUnit == .fahrenheit
-                             ? String(format: "%.0f°F", TemperatureMonitor.celsiusToFahrenheit(temp))
-                             : String(format: "%.0f°C", temp))
-            }
+            let profile = systemMonitor.thermalProfile
             let fan = systemMonitor.fanInfo
-            if !fan.isEstimate && fan.rpm > 0 {
-                parts.append(String(format: "fans %.0f rpm", fan.rpm))
-            }
+            let rpm = !fan.isEstimate && fan.rpm > 0 ? String(format: "%.0f rpm", fan.rpm) : nil
             return RailReading(value: String(format: "%.0f W", watts),
-                               details: parts.isEmpty ? [] : [parts.joined(separator: " · ")])
+                               detail: [temperature, rpm].compactMap { $0 }.joined(separator: " · "),
+                               status: watts >= profile.powerRed ? .critical : watts >= profile.powerOrange ? .warning : .normal)
         case .battery:
             let battery = systemMonitor.batteryInfo
-            let level = battery.chargeLevel
-            let status: StatStatus = battery.isPluggedIn ? .normal : level < 20 ? .critical : level < 40 ? .warning : .normal
-            return RailReading(value: String(format: "%.0f%%", level), fraction: level / 100, status: status)
+            var detail = SidebarBatteryPane.state(battery)
+            if battery.timeRemaining > 0 { detail += " · \(SidebarFormat.minutes(battery.timeRemaining))" }
+            return RailReading(value: String(format: "%.0f%%", battery.chargeLevel), detail: detail,
+                               status: SidebarBatteryPane.status(battery))
         case .otherMacs:
             let peers = peerBrowser.peers
-            let lines = peers.prefix(3).map { peer -> String in
-                guard let stats = peer.stats else { return peer.displayName }
-                return peer.isResponding
-                    ? "\(peer.displayName) · \(String(format: "%.0f%%", stats.cpu))"
-                    : "\(peer.displayName) · not responding"
-            }
-            return RailReading(value: "\(peers.count)", details: Array(lines))
+            let silent = peers.filter { !$0.isResponding }.count
+            return RailReading(value: "\(peers.count)",
+                               detail: silent == 0 ? "All answering" : "\(silent) not answering")
         case .overview:
             return RailReading(value: "")
         }

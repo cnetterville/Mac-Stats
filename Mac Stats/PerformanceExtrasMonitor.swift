@@ -57,6 +57,7 @@ final class PerformanceExtrasMonitor {
 
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private var isSampling = false
+    @ObservationIgnored private var isSamplingFrequency = false
     @ObservationIgnored private var tickCount = 0
     @ObservationIgnored private var viewerCount = 0
     @ObservationIgnored private var previousEnergy: [pid_t: (energy: UInt64, cpuTime: UInt64, time: Date)] = [:]
@@ -92,6 +93,7 @@ final class PerformanceExtrasMonitor {
         isSampling = true
         let tick = tickCount
         tickCount += 1
+        if tick % Self.frequencyTickStride == 0 { sampleFrequency() }
 
         Task.detached(priority: .utility) { [weak self] in
             guard let self else { return }
@@ -99,31 +101,12 @@ final class PerformanceExtrasMonitor {
             let gpu = Self.readGPUUtilization()
             let energy = self.sampleEnergyProcesses(count: 5)
 
-            let freq: CPUClusterFrequency?
-            let freqAvailable: Bool
-            if tick % Self.frequencyTickStride == 0 {
-                let f = Self.sampleClusterFrequency(intervalMs: 500)
-                freq = f
-                freqAvailable = (f != nil)
-            } else {
-                freq = nil
-                freqAvailable = true
-            }
-
             await MainActor.run {
                 if let gpu {
                     self.gpuUtilization = gpu
                     self.gpuHistory.append(gpu)
                     if self.gpuHistory.count > Self.maxHistoryPoints {
                         self.gpuHistory.removeFirst(self.gpuHistory.count - Self.maxHistoryPoints)
-                    }
-                }
-                if tick % Self.frequencyTickStride == 0 {
-                    if let freq {
-                        self.clusterFrequency = freq
-                    } else if !freqAvailable && self.clusterFrequency == nil {
-                        // Never produced data — most likely an Intel Mac. Hide the card.
-                        self.frequencySupported = false
                     }
                 }
                 self.topEnergyProcesses = energy.processes
@@ -136,6 +119,26 @@ final class PerformanceExtrasMonitor {
                 }
                 self.hasSampled = true
                 self.isSampling = false
+            }
+        }
+    }
+
+    /// Clock speeds are read apart from the rest: on some Macs macOS 27 takes 15 s
+    /// to refuse the request, which used to hold back the GPU and energy readings.
+    /// A Mac that never gives any isn't asked again until the app restarts.
+    private func sampleFrequency() {
+        guard frequencySupported, !isSamplingFrequency else { return }
+        isSamplingFrequency = true
+        Task.detached(priority: .utility) { [weak self] in
+            let frequency = Self.sampleClusterFrequency(intervalMs: 500)
+            await MainActor.run { [weak self] in
+                guard let self else { return }
+                if let frequency {
+                    self.clusterFrequency = frequency
+                } else if self.clusterFrequency == nil {
+                    self.frequencySupported = false
+                }
+                self.isSamplingFrequency = false
             }
         }
     }

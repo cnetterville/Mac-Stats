@@ -261,6 +261,8 @@ struct WiFiNetworkPicker: View {
     @ObservedObject var switcher: WiFiNetworkSwitcher
     /// Debug snapshots open it expanded; normally it starts collapsed.
     var startsExpanded = false
+    /// Off where the list is opened by a button of its own (the sidebar style).
+    var showsHeader = true
 
     @State private var isExpanded = false
     @State private var password = ""
@@ -270,35 +272,37 @@ struct WiFiNetworkPicker: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Divider().opacity(0.4)
+            if showsHeader {
+                Divider().opacity(0.4)
 
-            Button {
-                withAnimation(.easeInOut(duration: 0.18)) { isExpanded.toggle() }
-                if isExpanded { switcher.scan() }
-            } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "arrow.left.arrow.right")
-                        .font(.system(size: Theme.FontSize.caption, weight: .medium))
-                    Text("Change Network")
-                        .font(.system(size: Theme.FontSize.label, weight: .medium))
-                    Spacer()
-                    Image(systemName: "chevron.down")
-                        .font(.system(size: 9, weight: .bold))
-                        .rotationEffect(.degrees(isExpanded ? 180 : 0))
-                        .accessibilityHidden(true)
+                Button {
+                    withAnimation(.easeInOut(duration: 0.18)) { isExpanded.toggle() }
+                    if isExpanded { switcher.scan() }
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "arrow.left.arrow.right")
+                            .font(.system(size: Theme.FontSize.caption, weight: .medium))
+                        Text("Change Network")
+                            .font(.system(size: Theme.FontSize.label, weight: .medium))
+                        Spacer()
+                        Image(systemName: "chevron.down")
+                            .font(.system(size: 9, weight: .bold))
+                            .rotationEffect(.degrees(isExpanded ? 180 : 0))
+                            .accessibilityHidden(true)
+                    }
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, Theme.Spacing.md)
+                    .padding(.vertical, Theme.Spacing.sm)
+                    .contentShape(Rectangle())
                 }
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, Theme.Spacing.md)
-                .padding(.vertical, Theme.Spacing.sm)
-                .contentShape(Rectangle())
+                .buttonStyle(.plain)
+                .accessibilityValue(isExpanded ? "Expanded" : "Collapsed")
             }
-            .buttonStyle(.plain)
-            .accessibilityValue(isExpanded ? "Expanded" : "Collapsed")
 
             if isExpanded {
                 networkList
-                    .padding(.horizontal, Theme.Spacing.md)
-                    .padding(.bottom, Theme.Spacing.md)
+                    .padding(.horizontal, showsHeader ? Theme.Spacing.md : 0)
+                    .padding(.bottom, showsHeader ? Theme.Spacing.md : 0)
             }
         }
         .onAppear {
