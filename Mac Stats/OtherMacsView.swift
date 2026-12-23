@@ -151,9 +151,9 @@ struct SidebarRemoteMacsPane: View {
     }
 
     private func state(_ peer: PeerStatsBrowser.Peer) -> String {
-        if peer.needsPasscode { return PeerFormat.passcodeNote }
+        if let problem = peer.problem { return PeerFormat.note(problem) }
         guard let stats = peer.stats else { return peer.failures > 2 ? "Not answering" : "Connecting…" }
-        return peer.isResponding ? "Up \(PeerFormat.uptime(stats.uptime))" : "Not answering"
+        return peer.isResponding ? PeerFormat.upTime(peer, stats) : "Not answering"
     }
 
     /// From zero, and never stretching a quiet Mac's trend past a quarter of the scale.
@@ -208,9 +208,17 @@ private enum PeerFormat {
         return "\(m)m"
     }
 
-    /// For a Mac that turned this one away.
-    static var passcodeNote: String {
-        PeerPasscode.shared.isSet ? "Passcode doesn’t match" : "Needs a passcode (Settings)"
+    /// For a Mac whose readings can't be shown.
+    static func note(_ problem: PeerStatsBrowser.Peer.Problem) -> String {
+        switch problem {
+        case .needsPasscode: return PeerPasscode.shared.isSet ? "Passcode doesn’t match" : "Needs a passcode (Settings)"
+        case .lostPasscode:  return "Answered without the passcode"
+        }
+    }
+
+    /// "Up 3d 2h", after "Not protected" for a Mac that answers without the passcode.
+    static func upTime(_ peer: PeerStatsBrowser.Peer, _ stats: PeerStats) -> String {
+        (peer.isUnprotected ? "Not protected · " : "") + "Up \(uptime(stats.uptime))"
     }
 
     static func ago(_ date: Date) -> String {
@@ -394,14 +402,14 @@ private struct PeerCard: View {
             }
             Spacer(minLength: Theme.Spacing.sm)
             Group {
-                if peer.needsPasscode {
-                    Text(PeerFormat.passcodeNote)
+                if let problem = peer.problem {
+                    Text(PeerFormat.note(problem))
                 } else if peer.stats == nil {
                     Text(peer.failures > 2 ? "Not responding" : "Connecting…")
                 } else if !peer.isResponding {
                     Text("Not responding")
                 } else if let stats = peer.stats {
-                    Text("Up \(PeerFormat.uptime(stats.uptime))")
+                    Text(PeerFormat.upTime(peer, stats))
                         .monospacedDigit()
                 }
             }
@@ -512,7 +520,7 @@ private struct PeerDetailView: View {
                 }
                 Spacer(minLength: Theme.Spacing.sm)
                 if let stats = peer.stats {
-                    Text(peer.isResponding ? "Up \(PeerFormat.uptime(stats.uptime))" : "Not responding")
+                    Text(peer.isResponding ? PeerFormat.upTime(peer, stats) : "Not responding")
                         .font(.system(size: Theme.FontSize.caption))
                         .monospacedDigit()
                         .foregroundStyle(.secondary)

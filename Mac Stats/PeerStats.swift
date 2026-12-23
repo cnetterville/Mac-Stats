@@ -11,7 +11,8 @@
 //  or loopback networks, and only requests made the way Mac Stats makes them, so
 //  a web page can't read it through a browser. What other Macs send is checked
 //  and clamped before anything uses it. With a passcode set (PeerPasscode.swift)
-//  requests must also prove they know it, and the readings are encrypted.
+//  requests must also prove they know it, and the readings are encrypted. A Mac
+//  that has answered with the passcode is not believed without it afterwards.
 //
 //  The dropdown browses for the service all the time (Bonjour is cheap). Readings
 //  are fetched every few seconds while the dropdown is open and once a minute
@@ -588,8 +589,16 @@ final class PeerStatsBrowser {
         var stats: PeerStats?
         var lastSuccess: Date?
         var failures = 0
-        /// It answered, but wants a passcode this Mac doesn't have.
-        var needsPasscode = false
+        enum Problem {
+            /// It wants a passcode this Mac doesn't have.
+            case needsPasscode
+            /// It used to answer with the passcode, and now answered without it.
+            case lostPasscode
+        }
+        /// It answered, but its readings can't be shown.
+        var problem: Problem?
+        /// This Mac has a passcode, and the readings came without it.
+        var isUnprotected = false
 
         var displayName: String {
             if let name = stats?.name { return name }
@@ -598,6 +607,15 @@ final class PeerStatsBrowser {
         /// No answer several times running: shown dimmed rather than dropped, since
         /// Bonjour keeps advertising a Mac for a time after it sleeps.
         var isResponding: Bool { lastSuccess != nil && failures < 3 }
+
+        /// Nothing it said before still stands.
+        mutating func reject(_ problem: Problem) {
+            stats = nil
+            lastSuccess = nil
+            isUnprotected = false
+            failures += 1
+            self.problem = problem
+        }
     }
 
     /// The Macs to show. Leaves out this Mac and an address that turns
@@ -752,7 +770,7 @@ final class PeerStatsBrowser {
         let targets = found.map { ($0.id, $0.endpoint, $0.isManual) }
         guard !targets.isEmpty else { return }
         let interface = self.interface
-        await withTaskGroup(of: (String, Result<PeerStats, Error>).self) { group in
+        await withTaskGroup(of: (String, Result<PeerStatsFetch.Answer, Error>).self) { group in
             for (id, endpoint, isManual) in targets {
                 // An address may be reached over a VPN or another route, so only
                 // Bonjour's own results are held to the LAN interface.
@@ -767,17 +785,21 @@ final class PeerStatsBrowser {
             for await (id, result) in group {
                 guard let index = found.firstIndex(where: { $0.id == id }) else { continue }
                 switch result {
-                case .success(let stats):
+                case .success(let answer):
+                    let stats = answer.stats
+                    let isUnprotected = !answer.isSealed && PeerPasscode.shared.isExpected
+                    if isUnprotected && ProtectedPeers.contains(id, stats) {
+                        found[index].reject(.lostPasscode)
+                        continue
+                    }
+                    if answer.isSealed { ProtectedPeers.remember(id, stats) }
                     found[index].stats = stats
+                    found[index].isUnprotected = isUnprotected
                     found[index].lastSuccess = Date()
                     found[index].failures = 0
-                    found[index].needsPasscode = false
+                    found[index].problem = nil
                 case .failure(PeerStatsFetch.FetchError.needsPasscode):
-                    // Nothing it said before still stands.
-                    found[index].stats = nil
-                    found[index].lastSuccess = nil
-                    found[index].failures += 1
-                    found[index].needsPasscode = true
+                    found[index].reject(.needsPasscode)
                 case .failure:
                     found[index].failures += 1
                 }
@@ -791,6 +813,12 @@ final class PeerStatsBrowser {
 
 /// One request to a peer: connect, send a GET, read to the end, decode the JSON body.
 enum PeerStatsFetch {
+    struct Answer {
+        let stats: PeerStats
+        /// Encrypted with the passcode, so it came from a Mac that knows it.
+        let isSealed: Bool
+    }
+
     enum FetchError: Error { case timedOut, badResponse, needsPasscode }
     // Lower case: the server looks headers up that way.
     static let nonceHeader = "x-macstats-nonce"
@@ -798,7 +826,7 @@ enum PeerStatsFetch {
     static let sealedHeader = "x-macstats-sealed"
 
     static func fetch(_ endpoint: NWEndpoint, interface: NWInterface? = nil,
-                      timeout: TimeInterval = 4) async throws -> PeerStats {
+                      timeout: TimeInterval = 4) async throws -> Answer {
         let keys = PeerPasscode.keys
         let nonce = PeerKeys.newNonce()
         var request = "GET /stats HTTP/1.1\r\nHost: macstats\r\nConnection: close\r\n"
@@ -858,13 +886,14 @@ enum PeerStatsFetch {
         if status.hasPrefix("HTTP/1.1 401") { throw FetchError.needsPasscode }
         guard status.hasPrefix("HTTP/1.1 200") || status.hasPrefix("HTTP/1.0 200") else { throw FetchError.badResponse }
         var body = Data(data[split.upperBound...])
-        // A Mac without a passcode answers in the clear and is still shown.
-        if status.lowercased().contains("\r\n\(sealedHeader): 1") {
+        // A Mac without a passcode answers in the clear; the caller decides whether to believe it.
+        let isSealed = status.lowercased().contains("\r\n\(sealedHeader): 1")
+        if isSealed {
             guard let opened = keys?.open(body, for: nonce) else { throw FetchError.needsPasscode }
             body = opened
         }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .secondsSince1970
-        return try decoder.decode(PeerStats.self, from: body).sanitized()
+        return Answer(stats: try decoder.decode(PeerStats.self, from: body).sanitized(), isSealed: isSealed)
     }
 }

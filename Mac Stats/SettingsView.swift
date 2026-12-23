@@ -913,66 +913,98 @@ struct NotificationSettingsView: View {
 /// again, because only a key made from it is kept.
 private struct RemoteMacsPasscodeRow: View {
     @State private var entry = ""
+    /// A passcode made here, shown until it has been copied to the other Macs:
+    /// only a key derived from it is kept, so it can't be shown again later.
+    @State private var generated: String?
     @State private var isEditing = false
     @State private var isSaving = false
     @State private var failed = false
 
     private var passcode: PeerPasscode { PeerPasscode.shared }
-    private var isLongEnough: Bool { entry.count >= PeerPasscode.minimumLength }
 
     var body: some View {
         LabeledContent {
-            if passcode.isSet && !isEditing {
-                HStack {
+            HStack {
+                if let generated {
+                    Text(generated)
+                        .font(.body.monospaced())
+                        .textSelection(.enabled)
+                        .fixedSize()
+                    Button("Copy") { copy(generated) }
+                    if passcode.isSet && !isEditing {
+                        Button("Done") { self.generated = nil }
+                    } else {
+                        Button("Set") { save(generated) }.disabled(isSaving)
+                        Button("Cancel", action: cancel)
+                    }
+                } else if passcode.isSet && !isEditing {
                     Text("On").foregroundStyle(.secondary)
                     Button("Change…") { isEditing = true }
-                    Button("Remove") {
-                        passcode.remove()
-                        PeerStatsService.shared.browser.refresh()
-                    }
-                }
-            } else {
-                HStack {
-                    SecureField("Passcode", text: $entry, prompt: Text("At least \(PeerPasscode.minimumLength) characters"))
+                    Button("Remove", action: remove)
+                } else {
+                    SecureField("Passcode", text: $entry, prompt: Text("\(PeerPasscode.minimumLength) or more characters"))
                         .labelsHidden()
                         .frame(width: 170)
-                        .onSubmit(save)
-                    Button("Set", action: save)
-                        .disabled(!isLongEnough || isSaving)
-                    if passcode.isMissing {
-                        Button("Remove") {
-                            passcode.remove()
-                            PeerStatsService.shared.browser.refresh()
-                        }
+                        .onSubmit { save(entry) }
+                    Button("Set") { save(entry) }
+                        .disabled(!PeerPasscode.isStrong(entry) || isSaving)
+                    if entry.isEmpty {
+                        Button("Generate") { generated = PeerPasscode.generate() }
                     }
-                    if isEditing {
-                        Button("Cancel") {
-                            entry = ""
-                            isEditing = false
-                        }
-                    }
+                    if passcode.isMissing { Button("Remove", action: remove) }
+                    if isEditing { Button("Cancel", action: cancel) }
                 }
             }
         } label: {
             Text("Passcode")
             if failed {
                 Text("The passcode couldn’t be saved in the Keychain.").foregroundStyle(.red)
+            } else if generated != nil {
+                Text("Save it in your password manager, then set the same one on each Mac. It isn’t shown again.")
             } else if passcode.isMissing {
                 Text("The saved passcode couldn’t be read, so nothing is shared. Type it again, or remove it.").foregroundStyle(.red)
             } else {
                 Text(passcode.isSet
                      ? "Only Macs with this passcode can see this Mac’s stats, and they are encrypted on the way."
-                     : "Without one, any device on this Mac’s network can read its stats. Use the same passcode on each Mac.")
+                     : "Without one, any device on this Mac’s network can read its stats. Generate one here, then set the same one on each Mac.")
             }
         }
+        #if DEBUG
+        .onAppear {
+            if DebugSnapshots.isActive && CommandLine.arguments.contains("--passcode-generate") {
+                generated = PeerPasscode.generate()
+            }
+        }
+        #endif
     }
 
-    private func save() {
-        guard isLongEnough, !isSaving else { return }
+    private func copy(_ passcode: String) {
+        let item = NSPasteboardItem()
+        item.setString(passcode, forType: .string)
+        // Asks clipboard history apps not to keep it.
+        item.setString("", forType: NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType"))
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.writeObjects([item])
+    }
+
+    private func cancel() {
+        entry = ""
+        generated = nil
+        isEditing = false
+        failed = false
+    }
+
+    private func remove() {
+        passcode.remove()
+        failed = false
+        PeerStatsService.shared.browser.refresh()
+    }
+
+    private func save(_ chosen: String) {
+        guard PeerPasscode.isStrong(chosen), !isSaving else { return }
         isSaving = true
-        let typed = entry
         Task {
-            failed = !(await passcode.set(typed))
+            failed = !(await passcode.set(chosen))
             isSaving = false
             if !failed {
                 entry = ""
