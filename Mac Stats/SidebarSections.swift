@@ -209,8 +209,6 @@ struct SidebarHeader: View {
                     Text(value)
                         .font(.system(size: 38, weight: .bold))
                         .monospacedDigit()
-                        .contentTransition(.numericText())
-                        .animation(.easeInOut(duration: 0.3), value: value)
                     Text(unit)
                         .font(.system(size: 18, weight: .semibold))
                 }

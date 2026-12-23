@@ -698,8 +698,6 @@ struct CPUSectionView: View {
                             .font(.system(size: 34, weight: .bold))
                             .monospacedDigit()
                             .foregroundStyle(cpuColor(systemMonitor.cpuUsage))
-                            .contentTransition(.numericText(value: systemMonitor.cpuUsage))
-                            .animation(.easeInOut(duration: 0.3), value: systemMonitor.cpuUsage)
                         if !systemMonitor.cpuCoreUsages.isEmpty {
                             Text("\(systemMonitor.cpuCoreUsages.count) cores")
                                 .font(.system(size: Theme.FontSize.body))
