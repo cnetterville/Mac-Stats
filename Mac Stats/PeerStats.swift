@@ -6,9 +6,11 @@
 //  network and show the readings of the others.
 //
 //  Sharing is a tiny read-only HTTP service on a system-chosen port, advertised
-//  over Bonjour as _macstats._tcp. It answers any request with this Mac's latest
-//  readings as JSON and closes; it reads nothing from the request, and it only
-//  answers addresses on private, link-local or loopback networks.
+//  over Bonjour as _macstats._tcp. It answers with this Mac's latest
+//  readings as JSON and closes. It only answers addresses on private, link-local
+//  or loopback networks, and only requests made the way Mac Stats makes them, so
+//  a web page can't read it through a browser. What other Macs send is checked
+//  and clamped before anything uses it.
 //
 //  The dropdown browses for the service all the time (Bonjour is cheap). Readings
 //  are fetched every few seconds while the dropdown is open and once a minute
@@ -88,8 +90,70 @@ struct PeerStats: Codable, Equatable {
     var gpuTemperature: Double?
     var ssdTemperature: Double?
 
-    var memoryPercent: Double { memoryTotalGB > 0 ? memoryUsedGB / memoryTotalGB * 100 : 0 }
-    var diskPercent: Double { diskTotalGB > 0 ? (diskTotalGB - diskFreeGB) / diskTotalGB * 100 : 0 }
+    var memoryPercent: Double { memoryTotalGB > 0 ? min(max(memoryUsedGB / memoryTotalGB * 100, 0), 100) : 0 }
+    var diskPercent: Double { diskTotalGB > 0 ? min(max((diskTotalGB - diskFreeGB) / diskTotalGB * 100, 0), 100) : 0 }
+
+    /// The same readings with every number inside a believable range and lists and
+    /// names at a sensible length. They come from another computer, and a number too
+    /// large for an Int would otherwise stop the app when it is formatted.
+    func sanitized() -> PeerStats {
+        func clamp(_ value: Double, _ top: Double, from bottom: Double = 0) -> Double {
+            value.isFinite ? min(max(value, bottom), top) : 0
+        }
+        func text(_ value: String) -> String { String(value.prefix(80)) }
+        func date(_ value: Date) -> Date? {
+            let now = Date()
+            return value.timeIntervalSince1970 >= 0 && value <= now.addingTimeInterval(86_400) ? value : nil
+        }
+        func processes(_ list: [PeerProcess]?, _ top: Double) -> [PeerProcess]? {
+            list.map { $0.prefix(5).map { PeerProcess(name: text($0.name), value: clamp($0.value, top)) } }
+        }
+        let size = 1e9, temperature = 200.0
+        var s = self
+        s.name = text(name)
+        s.model = text(model)
+        s.chip = text(chip)
+        s.osVersion = text(osVersion)
+        s.uptime = clamp(uptime, 3.2e9)
+        s.cpu = clamp(cpu, 100)
+        s.cpuHistory = cpuHistory.suffix(30).map { clamp($0, 100) }
+        s.memoryUsedGB = clamp(memoryUsedGB, size)
+        s.memoryTotalGB = clamp(memoryTotalGB, size)
+        s.memoryPressure = text(memoryPressure)
+        s.diskFreeGB = clamp(diskFreeGB, size)
+        s.diskTotalGB = clamp(diskTotalGB, size)
+        s.cpuTemperature = clamp(cpuTemperature, temperature)
+        s.watts = clamp(watts, 100_000)
+        s.fanRPM = clamp(fanRPM, 100_000)
+        s.download = clamp(download, 1e12)
+        s.upload = clamp(upload, 1e12)
+        s.sampledAt = date(sampledAt) ?? Date()
+        s.id = id.map(text)
+        s.cores = cores.map { $0.prefix(256).map { clamp($0, 100) } }
+        s.pCores = pCores.map { min(max($0, 0), 256) }
+        s.eCores = eCores.map { min(max($0, 0), 256) }
+        s.load = load.map { $0.prefix(3).map { clamp($0, 100_000) } }
+        s.memoryAppGB = memoryAppGB.map { clamp($0, size) }
+        s.memoryWiredGB = memoryWiredGB.map { clamp($0, size) }
+        s.memoryCompressedGB = memoryCompressedGB.map { clamp($0, size) }
+        s.memoryCachedGB = memoryCachedGB.map { clamp($0, size) }
+        s.swapUsedGB = swapUsedGB.map { clamp($0, size) }
+        s.topCPU = processes(topCPU, 100_000)
+        s.topMemory = processes(topMemory, 100)
+        s.processCount = processCount.map { min(max($0, 0), 10_000_000) }
+        s.lastBackup = lastBackup.flatMap(date)
+        s.linkType = linkType.map(text)
+        s.ssid = ssid.map(text)
+        s.rssi = rssi.map { min(max($0, -200), 100) }
+        s.ip = ip.map(text)
+        s.batteryLevel = batteryLevel.map { clamp($0, 100) }
+        s.volumes = volumes.map { $0.prefix(20).map {
+            PeerVolume(name: text($0.name), totalGB: clamp($0.totalGB, size), freeGB: clamp($0.freeGB, size))
+        } }
+        s.gpuTemperature = gpuTemperature.map { clamp($0, temperature) }
+        s.ssdTemperature = ssdTemperature.map { clamp($0, temperature) }
+        return s
+    }
 
     /// This Mac's readings right now.
     static func current(from monitor: SystemMonitor, linkIsWiFi: Bool? = nil) -> PeerStats {
@@ -168,7 +232,7 @@ struct PeerVolume: Codable, Equatable {
     var totalGB: Double
     var freeGB: Double
 
-    var usedPercent: Double { totalGB > 0 ? (totalGB - freeGB) / totalGB * 100 : 0 }
+    var usedPercent: Double { totalGB > 0 ? min(max((totalGB - freeGB) / totalGB * 100, 0), 100) : 0 }
 }
 
 /// The Mac's local volumes, re-read at most once a minute and off the main thread.
@@ -397,19 +461,56 @@ final class PeerStatsServer {
         connection.start(queue: queue)
         // Never hold a connection open for long, whatever the other end does.
         queue.asyncAfter(deadline: .now() + 5) { connection.cancel() }
-        connection.receive(minimumIncompleteLength: 1, maximumLength: 4096) { [weak self] _, _, _, error in
+        readRequest(connection, received: Data())
+    }
+
+    /// Collects the request's headers, which may arrive in pieces, then answers.
+    private func readRequest(_ connection: NWConnection, received: Data) {
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 4096) { [weak self] data, _, isComplete, error in
             guard let self, error == nil else {
                 connection.cancel()
                 return
             }
-            self.lock.lock()
-            let body = self.payload
-            self.lock.unlock()
-            let header = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: \(body.count)\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n"
-            connection.send(content: Data(header.utf8) + body, completion: .contentProcessed { _ in
+            let request = received + (data ?? Data())
+            guard request.firstRange(of: Data("\r\n\r\n".utf8)) != nil else {
+                if isComplete || request.count > 8192 {
+                    connection.cancel()
+                } else {
+                    self.readRequest(connection, received: request)
+                }
+                return
+            }
+            let response: Data
+            if Self.isFromMacStats(request) {
+                self.lock.lock()
+                let body = self.payload
+                self.lock.unlock()
+                response = Data("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: \(body.count)\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n".utf8) + body
+            } else {
+                response = Data("HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".utf8)
+            }
+            connection.send(content: response, completion: .contentProcessed { _ in
                 connection.cancel()
             })
         }
+    }
+
+    /// PeerStatsFetch always sends "Host: macstats". A browser sends the address or
+    /// name in its URL instead, even when a page's name has been pointed at this Mac
+    /// (DNS rebinding), and adds Origin or Sec-Fetch headers of its own.
+    static func isFromMacStats(_ request: Data) -> Bool {
+        guard let end = request.firstRange(of: Data("\r\n\r\n".utf8)),
+              let text = String(data: request[..<end.lowerBound], encoding: .utf8) else { return false }
+        let lines = text.components(separatedBy: "\r\n")
+        guard lines[0].hasPrefix("GET ") else { return false }
+        var hosts: [String] = []
+        for line in lines.dropFirst() {
+            guard let colon = line.firstIndex(of: ":") else { return false }
+            let name = line[..<colon].lowercased()
+            if name == "origin" || name.hasPrefix("sec-fetch-") { return false }
+            if name == "host" { hosts.append(line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces).lowercased()) }
+        }
+        return hosts == ["macstats"]
     }
 
     /// Private (RFC 1918, CGNAT, ULA), link-local and loopback addresses only.
@@ -701,6 +802,6 @@ enum PeerStatsFetch {
         }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .secondsSince1970
-        return try decoder.decode(PeerStats.self, from: data[split.upperBound...])
+        return try decoder.decode(PeerStats.self, from: data[split.upperBound...]).sanitized()
     }
 }
