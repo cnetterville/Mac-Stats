@@ -16,7 +16,7 @@ struct OtherMacsSectionView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.md) {
-            if let peer = browser.peers.first(where: { $0.id == selectedID }) {
+            if let peer = browser.peers.first(where: { $0.id == selectedID && $0.stats != nil }) {
                 PeerDetailView(peer: peer) { selectedID = nil }
             } else {
                 ForEach(browser.peers) { peer in
@@ -56,7 +56,7 @@ struct SidebarRemoteMacsPane: View {
 
     var body: some View {
         SidebarPane(height: height) {
-            if let peer = browser.peers.first(where: { $0.id == selectedID }) {
+            if let peer = browser.peers.first(where: { $0.id == selectedID && $0.stats != nil }) {
                 PeerDetailView(peer: peer, isPlain: true) { selectedID = nil }
             } else {
                 list
@@ -153,7 +153,7 @@ struct SidebarRemoteMacsPane: View {
     private func state(_ peer: PeerStatsBrowser.Peer) -> String {
         if let problem = peer.problem { return PeerFormat.note(problem) }
         guard let stats = peer.stats else { return peer.failures > 2 ? "Not answering" : "Connecting…" }
-        return peer.isResponding ? PeerFormat.upTime(peer, stats) : "Not answering"
+        return peer.isResponding ? "Up \(PeerFormat.uptime(stats.uptime))" : "Not answering"
     }
 
     /// From zero, and never stretching a quiet Mac's trend past a quarter of the scale.
@@ -211,14 +211,9 @@ private enum PeerFormat {
     /// For a Mac whose readings can't be shown.
     static func note(_ problem: PeerStatsBrowser.Peer.Problem) -> String {
         switch problem {
-        case .needsPasscode: return PeerPasscode.shared.isSet ? "Passcode doesn’t match" : "Needs a passcode (Settings)"
-        case .lostPasscode:  return "Answered without the passcode"
+        case .refused:  return PeerPasscode.shared.isSet ? "Passcode doesn’t match" : "Needs a passcode (Settings)"
+        case .unproven: return "Needs the passcode"
         }
-    }
-
-    /// "Up 3d 2h", after "Not protected" for a Mac that answers without the passcode.
-    static func upTime(_ peer: PeerStatsBrowser.Peer, _ stats: PeerStats) -> String {
-        (peer.isUnprotected ? "Not protected · " : "") + "Up \(uptime(stats.uptime))"
     }
 
     static func ago(_ date: Date) -> String {
@@ -409,7 +404,7 @@ private struct PeerCard: View {
                 } else if !peer.isResponding {
                     Text("Not responding")
                 } else if let stats = peer.stats {
-                    Text(PeerFormat.upTime(peer, stats))
+                    Text("Up \(PeerFormat.uptime(stats.uptime))")
                         .monospacedDigit()
                 }
             }
@@ -520,7 +515,7 @@ private struct PeerDetailView: View {
                 }
                 Spacer(minLength: Theme.Spacing.sm)
                 if let stats = peer.stats {
-                    Text(peer.isResponding ? PeerFormat.upTime(peer, stats) : "Not responding")
+                    Text(peer.isResponding ? "Up \(PeerFormat.uptime(stats.uptime))" : "Not responding")
                         .font(.system(size: Theme.FontSize.caption))
                         .monospacedDigit()
                         .foregroundStyle(.secondary)

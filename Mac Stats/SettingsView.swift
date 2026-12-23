@@ -965,7 +965,7 @@ private struct RemoteMacsPasscodeRow: View {
                 Text("The saved passcode couldn’t be read, so nothing is shared. Type it again, or remove it.").foregroundStyle(.red)
             } else {
                 Text(passcode.isSet
-                     ? "Only Macs with this passcode can see this Mac’s stats, and they are encrypted on the way."
+                     ? "Macs with this passcode can see each other’s stats, encrypted on the way. Other Macs are listed without theirs."
                      : "Without one, any device on this Mac’s network can read its stats. Generate one here, then set the same one on each Mac.")
             }
         }
@@ -997,7 +997,7 @@ private struct RemoteMacsPasscodeRow: View {
     private func remove() {
         passcode.remove()
         failed = false
-        PeerStatsService.shared.browser.refresh()
+        PeerStatsService.shared.browser.passcodeDidChange()
     }
 
     private func save(_ chosen: String) {
@@ -1009,7 +1009,7 @@ private struct RemoteMacsPasscodeRow: View {
             if !failed {
                 entry = ""
                 isEditing = false
-                PeerStatsService.shared.browser.refresh()
+                PeerStatsService.shared.browser.passcodeDidChange()
             }
         }
     }

@@ -111,8 +111,6 @@ final class PeerPasscode {
     /// A passcode was set but its key couldn't be read. Nothing is shared until it
     /// is typed again or removed, rather than sharing without it.
     private(set) var isMissing = false
-    /// This Mac is meant to have a passcode, whether or not it can be read.
-    var isExpected: Bool { isSet || isMissing }
 
     /// Read by the sharing server and the fetches, off the main thread.
     nonisolated private static let lock = NSLock()
@@ -122,6 +120,12 @@ final class PeerPasscode {
         lock.lock()
         defer { lock.unlock() }
         return refusesAll
+    }
+    /// This Mac has a passcode, readable or not, so it believes only Macs that prove they know it.
+    nonisolated static var isRequired: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return refusesAll || current != nil
     }
     nonisolated static var keys: PeerKeys? {
         lock.lock()
@@ -169,7 +173,6 @@ final class PeerPasscode {
             return false
         }
         UserDefaults.standard.set(true, forKey: Self.expectedKey)
-        ProtectedPeers.forgetAll()
         use(derived, expected: true)
         return true
     }
@@ -177,39 +180,6 @@ final class PeerPasscode {
     func remove() {
         KeychainHelper.delete(key: Self.keychainKey)
         UserDefaults.standard.set(false, forKey: Self.expectedKey)
-        ProtectedPeers.forgetAll()
         use(nil, expected: false)
-    }
-}
-
-/// The Macs that have answered with the passcode, by service name or address,
-/// installation ID and computer name. An answer without it under any of those is
-/// refused, so another device can't take a protected Mac's place. Starts over
-/// when this Mac's passcode is set or removed.
-@MainActor
-enum ProtectedPeers {
-    private static let defaultsKey = "remoteMacsProtected"
-    private static var known = Set(UserDefaults.standard.stringArray(forKey: defaultsKey) ?? [])
-
-    private static func marks(_ peerID: String, _ stats: PeerStats) -> Set<String> {
-        var marks: Set = ["peer:\(peerID)", "name:\(stats.name.lowercased())"]
-        if let id = stats.id { marks.insert("id:\(id)") }
-        return marks
-    }
-
-    static func remember(_ peerID: String, _ stats: PeerStats) {
-        let marks = marks(peerID, stats)
-        guard !marks.isSubset(of: known) else { return }
-        known.formUnion(marks)
-        UserDefaults.standard.set(known.sorted(), forKey: defaultsKey)
-    }
-
-    static func contains(_ peerID: String, _ stats: PeerStats) -> Bool {
-        !known.isDisjoint(with: marks(peerID, stats))
-    }
-
-    static func forgetAll() {
-        known = []
-        UserDefaults.standard.removeObject(forKey: defaultsKey)
     }
 }
