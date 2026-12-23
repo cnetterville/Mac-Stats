@@ -10,7 +10,8 @@
 //  readings as JSON and closes. It only answers addresses on private, link-local
 //  or loopback networks, and only requests made the way Mac Stats makes them, so
 //  a web page can't read it through a browser. What other Macs send is checked
-//  and clamped before anything uses it.
+//  and clamped before anything uses it. With a passcode set (PeerPasscode.swift)
+//  requests must also prove they know it, and the readings are encrypted.
 //
 //  The dropdown browses for the service all the time (Bonjour is cheap). Readings
 //  are fetched every few seconds while the dropdown is open and once a minute
@@ -319,6 +320,7 @@ final class PeerStatsService {
     func start(monitor: SystemMonitor, preferences: PreferencesManager) {
         guard !started else { return }
         started = true
+        _ = PeerPasscode.shared     // Loads the saved passcode before anything is served.
 
         monitor.didUpdate
             .receive(on: DispatchQueue.main)
@@ -481,13 +483,13 @@ final class PeerStatsServer {
                 return
             }
             let response: Data
-            if Self.isFromMacStats(request) {
+            if let headers = Self.macStatsHeaders(in: request) {
                 self.lock.lock()
                 let body = self.payload
                 self.lock.unlock()
-                response = Data("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: \(body.count)\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n".utf8) + body
+                response = Self.answer(headers, with: body, keys: PeerPasscode.keys)
             } else {
-                response = Data("HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".utf8)
+                response = Self.refusal("403 Forbidden")
             }
             connection.send(content: response, completion: .contentProcessed { _ in
                 connection.cancel()
@@ -495,22 +497,44 @@ final class PeerStatsServer {
         }
     }
 
+    private static func refusal(_ status: String) -> Data {
+        Data("HTTP/1.1 \(status)\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".utf8)
+    }
+
+    /// The readings as they are without a passcode; with one, encrypted, and only
+    /// for a request that proves it knows the passcode.
+    private static func answer(_ headers: [String: String], with body: Data, keys: PeerKeys?) -> Data {
+        var body = body
+        var type = "Content-Type: application/json"
+        if PeerPasscode.mustRefuse { return refusal("401 Unauthorized") }
+        if let keys {
+            guard let nonce = headers[PeerStatsFetch.nonceHeader].flatMap({ Data(base64Encoded: $0) }),
+                  let proof = headers[PeerStatsFetch.proofHeader].flatMap({ Data(base64Encoded: $0) }),
+                  keys.isValid(proof: proof, for: nonce),
+                  let sealed = keys.seal(body, for: nonce) else { return refusal("401 Unauthorized") }
+            body = sealed
+            type = "Content-Type: application/octet-stream\r\n\(PeerStatsFetch.sealedHeader): 1"
+        }
+        return Data("HTTP/1.1 200 OK\r\n\(type)\r\nContent-Length: \(body.count)\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n".utf8) + body
+    }
+
+    /// The request's headers, or nil if it isn't from Mac Stats.
     /// PeerStatsFetch always sends "Host: macstats". A browser sends the address or
     /// name in its URL instead, even when a page's name has been pointed at this Mac
     /// (DNS rebinding), and adds Origin or Sec-Fetch headers of its own.
-    static func isFromMacStats(_ request: Data) -> Bool {
+    private static func macStatsHeaders(in request: Data) -> [String: String]? {
         guard let end = request.firstRange(of: Data("\r\n\r\n".utf8)),
-              let text = String(data: request[..<end.lowerBound], encoding: .utf8) else { return false }
+              let text = String(data: request[..<end.lowerBound], encoding: .utf8) else { return nil }
         let lines = text.components(separatedBy: "\r\n")
-        guard lines[0].hasPrefix("GET ") else { return false }
-        var hosts: [String] = []
+        guard lines[0].hasPrefix("GET ") else { return nil }
+        var headers: [String: String] = [:]
         for line in lines.dropFirst() {
-            guard let colon = line.firstIndex(of: ":") else { return false }
+            guard let colon = line.firstIndex(of: ":") else { return nil }
             let name = line[..<colon].lowercased()
-            if name == "origin" || name.hasPrefix("sec-fetch-") { return false }
-            if name == "host" { hosts.append(line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces).lowercased()) }
+            if name == "origin" || name.hasPrefix("sec-fetch-") || headers[name] != nil { return nil }
+            headers[name] = line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces)
         }
-        return hosts == ["macstats"]
+        return headers["host"]?.lowercased() == "macstats" ? headers : nil
     }
 
     /// Private (RFC 1918, CGNAT, ULA), link-local and loopback addresses only.
@@ -564,6 +588,8 @@ final class PeerStatsBrowser {
         var stats: PeerStats?
         var lastSuccess: Date?
         var failures = 0
+        /// It answered, but wants a passcode this Mac doesn't have.
+        var needsPasscode = false
 
         var displayName: String {
             if let name = stats?.name { return name }
@@ -717,23 +743,42 @@ final class PeerStatsBrowser {
         PeerStatsService.peersDidChange.send()
     }
 
+    /// After the passcode changes, so the list catches up at once.
+    func refresh() {
+        Task { await pollOnce() }
+    }
+
     private func pollOnce() async {
         let targets = found.map { ($0.id, $0.endpoint, $0.isManual) }
         guard !targets.isEmpty else { return }
         let interface = self.interface
-        await withTaskGroup(of: (String, PeerStats?).self) { group in
+        await withTaskGroup(of: (String, Result<PeerStats, Error>).self) { group in
             for (id, endpoint, isManual) in targets {
                 // An address may be reached over a VPN or another route, so only
                 // Bonjour's own results are held to the LAN interface.
-                group.addTask { (id, try? await PeerStatsFetch.fetch(endpoint, interface: isManual ? nil : interface)) }
+                group.addTask {
+                    do {
+                        return (id, .success(try await PeerStatsFetch.fetch(endpoint, interface: isManual ? nil : interface)))
+                    } catch {
+                        return (id, .failure(error))
+                    }
+                }
             }
-            for await (id, stats) in group {
+            for await (id, result) in group {
                 guard let index = found.firstIndex(where: { $0.id == id }) else { continue }
-                if let stats {
+                switch result {
+                case .success(let stats):
                     found[index].stats = stats
                     found[index].lastSuccess = Date()
                     found[index].failures = 0
-                } else {
+                    found[index].needsPasscode = false
+                case .failure(PeerStatsFetch.FetchError.needsPasscode):
+                    // Nothing it said before still stands.
+                    found[index].stats = nil
+                    found[index].lastSuccess = nil
+                    found[index].failures += 1
+                    found[index].needsPasscode = true
+                case .failure:
                     found[index].failures += 1
                 }
             }
@@ -746,10 +791,22 @@ final class PeerStatsBrowser {
 
 /// One request to a peer: connect, send a GET, read to the end, decode the JSON body.
 enum PeerStatsFetch {
-    enum FetchError: Error { case timedOut, badResponse }
+    enum FetchError: Error { case timedOut, badResponse, needsPasscode }
+    // Lower case: the server looks headers up that way.
+    static let nonceHeader = "x-macstats-nonce"
+    static let proofHeader = "x-macstats-proof"
+    static let sealedHeader = "x-macstats-sealed"
 
     static func fetch(_ endpoint: NWEndpoint, interface: NWInterface? = nil,
                       timeout: TimeInterval = 4) async throws -> PeerStats {
+        let keys = PeerPasscode.keys
+        let nonce = PeerKeys.newNonce()
+        var request = "GET /stats HTTP/1.1\r\nHost: macstats\r\nConnection: close\r\n"
+        if let keys {
+            request += "\(nonceHeader): \(nonce.base64EncodedString())\r\n"
+            request += "\(proofHeader): \(keys.proof(for: nonce).base64EncodedString())\r\n"
+        }
+        let message = Data((request + "\r\n").utf8)
         let data: Data = try await withCheckedThrowingContinuation { continuation in
             let queue = DispatchQueue(label: "PeerStatsFetch")
             let parameters = NWParameters.tcp
@@ -779,8 +836,7 @@ enum PeerStatsFetch {
             connection.stateUpdateHandler = { state in
                 switch state {
                 case .ready:
-                    let request = "GET /stats HTTP/1.1\r\nHost: macstats\r\nConnection: close\r\n\r\n"
-                    connection.send(content: Data(request.utf8), completion: .contentProcessed { error in
+                    connection.send(content: message, completion: .contentProcessed { error in
                         if let error { finish(.failure(error)) } else { readMore() }
                     })
                 case .failed(let error):
@@ -796,12 +852,19 @@ enum PeerStatsFetch {
         }
 
         guard let split = data.firstRange(of: Data("\r\n\r\n".utf8)),
-              let status = String(data: data[..<split.lowerBound], encoding: .utf8),
-              status.hasPrefix("HTTP/1.1 200") || status.hasPrefix("HTTP/1.0 200") else {
+              let status = String(data: data[..<split.lowerBound], encoding: .utf8) else {
             throw FetchError.badResponse
+        }
+        if status.hasPrefix("HTTP/1.1 401") { throw FetchError.needsPasscode }
+        guard status.hasPrefix("HTTP/1.1 200") || status.hasPrefix("HTTP/1.0 200") else { throw FetchError.badResponse }
+        var body = Data(data[split.upperBound...])
+        // A Mac without a passcode answers in the clear and is still shown.
+        if status.lowercased().contains("\r\n\(sealedHeader): 1") {
+            guard let opened = keys?.open(body, for: nonce) else { throw FetchError.needsPasscode }
+            body = opened
         }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .secondsSince1970
-        return try decoder.decode(PeerStats.self, from: data[split.upperBound...]).sanitized()
+        return try decoder.decode(PeerStats.self, from: body).sanitized()
     }
 }

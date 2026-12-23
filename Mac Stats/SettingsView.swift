@@ -80,6 +80,7 @@ struct GeneralSettingsView: View {
                     Text("Share This Mac’s Stats on the Local Network")
                     Text("Other Macs running Mac Stats show this Mac under Remote Macs. Read-only, and only answered on local network addresses.")
                 }
+                RemoteMacsPasscodeRow()
                 TextField(text: $preferences.remoteMacAddresses, prompt: Text("192.168.1.20, studio.example.com")) {
                     Text("Macs on Other Networks")
                     Text("Macs on this network are found automatically. List the addresses of any others, such as a Mac reached over a VPN, separated by commas.")
@@ -903,6 +904,80 @@ struct NotificationSettingsView: View {
                     testResultMessage = error.localizedDescription
                     testResultColor = .red
                 }
+            }
+        }
+    }
+}
+
+/// Sets, changes or removes the Remote Macs passcode. Once set it can't be shown
+/// again, because only a key made from it is kept.
+private struct RemoteMacsPasscodeRow: View {
+    @State private var entry = ""
+    @State private var isEditing = false
+    @State private var isSaving = false
+    @State private var failed = false
+
+    private var passcode: PeerPasscode { PeerPasscode.shared }
+    private var isLongEnough: Bool { entry.count >= PeerPasscode.minimumLength }
+
+    var body: some View {
+        LabeledContent {
+            if passcode.isSet && !isEditing {
+                HStack {
+                    Text("On").foregroundStyle(.secondary)
+                    Button("Change…") { isEditing = true }
+                    Button("Remove") {
+                        passcode.remove()
+                        PeerStatsService.shared.browser.refresh()
+                    }
+                }
+            } else {
+                HStack {
+                    SecureField("Passcode", text: $entry, prompt: Text("At least \(PeerPasscode.minimumLength) characters"))
+                        .labelsHidden()
+                        .frame(width: 170)
+                        .onSubmit(save)
+                    Button("Set", action: save)
+                        .disabled(!isLongEnough || isSaving)
+                    if passcode.isMissing {
+                        Button("Remove") {
+                            passcode.remove()
+                            PeerStatsService.shared.browser.refresh()
+                        }
+                    }
+                    if isEditing {
+                        Button("Cancel") {
+                            entry = ""
+                            isEditing = false
+                        }
+                    }
+                }
+            }
+        } label: {
+            Text("Passcode")
+            if failed {
+                Text("The passcode couldn’t be saved in the Keychain.").foregroundStyle(.red)
+            } else if passcode.isMissing {
+                Text("The saved passcode couldn’t be read, so nothing is shared. Type it again, or remove it.").foregroundStyle(.red)
+            } else {
+                Text(passcode.isSet
+                     ? "Only Macs with this passcode can see this Mac’s stats, and they are encrypted on the way."
+                     : "Without one, any device on this Mac’s network can read its stats. Use the same passcode on each Mac.")
+            }
+        }
+    }
+
+    private func save() {
+        guard isLongEnough, !isSaving else { return }
+        isSaving = true
+        let typed = entry
+        Task {
+            failed = !(await passcode.set(typed))
+            isSaving = false
+            if !failed {
+                entry = ""
+                isEditing = false
+                PeerStatsService.shared.browser.refresh()
             }
         }
     }

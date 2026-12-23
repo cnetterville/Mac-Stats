@@ -117,6 +117,10 @@ enum DebugSnapshots {
                         }
                     }
                 }
+                if onlySections?.contains("settings") == true {
+                    await render(environment(GeneralSettingsView(statsHistory: history)), size: CGSize(width: 520, height: 600),
+                                 scheme: scheme, to: directory.appendingPathComponent("settings-general-\(suffix).png"))
+                }
                 if onlySections != nil { continue }
                 let settingsSize = CGSize(width: 520, height: 600)
                 await render(environment(GeneralSettingsView(statsHistory: history)), size: settingsSize, scheme: scheme,

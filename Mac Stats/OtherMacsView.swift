@@ -151,6 +151,7 @@ struct SidebarRemoteMacsPane: View {
     }
 
     private func state(_ peer: PeerStatsBrowser.Peer) -> String {
+        if peer.needsPasscode { return PeerFormat.passcodeNote }
         guard let stats = peer.stats else { return peer.failures > 2 ? "Not answering" : "Connecting…" }
         return peer.isResponding ? "Up \(PeerFormat.uptime(stats.uptime))" : "Not answering"
     }
@@ -205,6 +206,11 @@ private enum PeerFormat {
         if d > 0 { return "\(d)d \(h)h" }
         if h > 0 { return "\(h)h \(m)m" }
         return "\(m)m"
+    }
+
+    /// For a Mac that turned this one away.
+    static var passcodeNote: String {
+        PeerPasscode.shared.isSet ? "Passcode doesn’t match" : "Needs a passcode (Settings)"
     }
 
     static func ago(_ date: Date) -> String {
@@ -388,7 +394,9 @@ private struct PeerCard: View {
             }
             Spacer(minLength: Theme.Spacing.sm)
             Group {
-                if peer.stats == nil {
+                if peer.needsPasscode {
+                    Text(PeerFormat.passcodeNote)
+                } else if peer.stats == nil {
                     Text(peer.failures > 2 ? "Not responding" : "Connecting…")
                 } else if !peer.isResponding {
                     Text("Not responding")

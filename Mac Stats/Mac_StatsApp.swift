@@ -418,9 +418,11 @@ struct MenuBarDropdownView: View {
                                status: SidebarBatteryPane.status(battery))
         case .otherMacs:
             let peers = peerBrowser.peers
-            let silent = peers.filter { !$0.isResponding }.count
+            let locked = peers.filter(\.needsPasscode).count
+            let silent = peers.filter { !$0.isResponding && !$0.needsPasscode }.count
             return RailReading(value: "\(peers.count)",
-                               detail: silent == 0 ? "All answering" : "\(silent) not answering")
+                               detail: silent > 0 ? "\(silent) not answering"
+                                   : locked > 0 ? "\(locked) need\(locked == 1 ? "s" : "") passcode" : "All answering")
         case .overview:
             return RailReading(value: "")
         }
